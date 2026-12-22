@@ -2,8 +2,9 @@
 
 Traces are meant to be shared (the viewer is a public web page), so a path like
 /Users/<you>/projects/model.py becomes model.py, a file inside the torch
-package becomes torch/..., the home directory becomes ~/, and Inductor's
-compile cache becomes <cache>/.
+package becomes torch/..., a path under the folder the capture runs from
+becomes relative to it, the home directory becomes ~/, and Inductor's compile
+cache becomes <cache>/.
 """
 
 import re
@@ -21,6 +22,7 @@ def _prefixes(user_root: Path) -> list[tuple[str, str]]:
     torch_dir = Path(torch.__file__).resolve().parent
     pairs = [
         (f"{user_root.resolve()}/", ""),
+        (f"{Path.cwd().resolve()}/", ""),  # build output beside the project, such as build/ln_gelu
         (f"{torch_dir}/", "torch/"),
         (f"{torch_dir.parent}/", ""),  # site-packages
     ]
