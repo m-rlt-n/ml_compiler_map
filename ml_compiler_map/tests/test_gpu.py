@@ -2,12 +2,14 @@
 of a real Triton compile for sm_75 (Triton compiles for a named GPU offline)."""
 
 import importlib.util
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from ml_compiler_map.gpu import Profile, attach_launches, profiler_op, source_offset, triton_machine
+from ml_compiler_map.hooks import Recording, recording
 from ml_compiler_map.scrub import Scrubber
 
 
@@ -77,32 +79,22 @@ def offline_compile(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str,
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    records: list[dict[str, Any]] = []
-
-    def listener(*, src: Any, metadata: dict[str, Any], metadata_group: dict[str, str], **kw: Any) -> None:
-        records.append(
-            {
-                "name": metadata["name"],
-                "hash": metadata["hash"],
-                "files": {Path(f).suffix.lstrip("."): p for f, p in metadata_group.items()},
-                "metadata": {k: metadata.get(k) for k in ("num_warps", "num_stages", "shared")},
-            }
-        )
-
-    previous, previous_cache = knobs.compilation.listener, knobs.cache.dir
-    knobs.compilation.listener = listener
+    rec = Recording()
+    previous_cache = knobs.cache.dir
     # a fresh cache: a cached compile's locations name the file it was first compiled from
     knobs.cache.dir = str(tmp_path_factory.mktemp("triton_cache"))
     try:
-        src = ASTSource(
-            fn=module.triton_per_fused_ln_gelu_0,
-            signature={"in_ptr0": "*fp32", "out_ptr0": "*fp32", "XBLOCK": "constexpr"},
-            constexprs={"XBLOCK": 1},
-        )
-        triton.compile(src, target=GPUTarget("cuda", 75, 32), options={"num_warps": 8})
+        with recording(rec):  # the real hooks, Triton's compilation listener among them
+            src = ASTSource(
+                fn=module.triton_per_fused_ln_gelu_0,
+                signature={"in_ptr0": "*fp32", "out_ptr0": "*fp32", "XBLOCK": "constexpr"},
+                constexprs={"XBLOCK": 1},
+            )
+            triton.compile(src, target=GPUTarget("cuda", 75, 32), options={"num_warps": 8})
     finally:
-        knobs.compilation.listener = previous
         knobs.cache.dir = previous_cache
+    assert rec.hooks["triton.knobs.compilation.listener"] == "installed"
+    records = rec.triton_compiles
     (record,) = records
     return record, path
 
@@ -126,6 +118,8 @@ def test_triton_machine_reads_every_stage(offline_compile: tuple[dict[str, Any],
     assert res["registers_per_thread"] > 0
     assert any(layout["kind"] == "blocked" for layout in res["layouts"])
     assert str(path) not in repr(res)  # the kernel's path is scrubbed
+    assert res["compile"]["target"] == {"backend": "cuda", "arch": 75, "warp_size": 32}
+    json.dumps(res)  # everything in a machine entry can be written to the trace
 
 
 def test_two_compiles_without_an_autotuner_are_not_guessed(offline_compile: tuple[dict[str, Any], Path]) -> None:

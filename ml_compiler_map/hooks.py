@@ -45,6 +45,21 @@ class Recording:
         self.warnings.append(f"hook {name} not installed ({error}); that part of the trace will be missing")
 
 
+def plain(value: Any) -> Any:
+    """A JSON-ready copy of a value from a library's metadata. Triton's
+    GPUTarget(backend='cuda', arch=75, warp_size=32) becomes a dict of its fields;
+    anything else unknown becomes its text."""
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+    if isinstance(value, dict):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, list | tuple | set):
+        return [plain(v) for v in value]
+    if hasattr(value, "__dict__"):
+        return {k: plain(v) for k, v in vars(value).items() if not k.startswith("_")}
+    return str(value)
+
+
 def _line_text(line: Any) -> str | None:
     if isinstance(line, str):
         return line
@@ -222,7 +237,9 @@ def _triton_listener_hook(p: _Patcher, name: str) -> None:
                 "name": metadata.get("name"),
                 "hash": metadata.get("hash"),
                 "files": {Path(f).suffix.lstrip("."): str(path) for f, path in metadata_group.items()},
-                "metadata": {k: metadata.get(k) for k in ("num_warps", "num_stages", "num_ctas", "shared", "target")},
+                "metadata": {
+                    k: plain(metadata.get(k)) for k in ("num_warps", "num_stages", "num_ctas", "shared", "target")
+                },
                 "cache_hit": kwargs.get("cache_hit"),
             }
         )
