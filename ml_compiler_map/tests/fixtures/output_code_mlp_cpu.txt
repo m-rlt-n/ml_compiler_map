@@ -1,0 +1,171 @@
+# AOT ID: ['0_inference']
+import torch
+from torch import device, empty_strided
+from torch._inductor.select_algorithm import extern_kernels
+from torch._inductor.async_compile import AsyncCompile
+
+assert_size_stride_grouped = torch._C._dynamo.guards.assert_size_stride_grouped
+empty_strided_cpu = torch._C._dynamo.guards._empty_strided_cpu
+reinterpret_tensor = torch._C._dynamo.guards._reinterpret_tensor
+async_compile = AsyncCompile()
+
+
+cpp_fused_gelu_native_layer_norm_0 = async_compile.cpp_pybinding(['const float*', 'const float*', 'const float*', 'float*', 'float*', 'float*'], r'''
+#include <torch/csrc/inductor/cpp_prefix.h>
+extern "C"  void  kernel(const float* in_ptr0,
+                       const float* in_ptr1,
+                       const float* in_ptr2,
+                       float* out_ptr0,
+                       float* out_ptr1,
+                       float* out_ptr2)
+{
+    std::atomic<int> inductor_cpu_integer_div_error{0};
+    inductor_cpu_integer_div_error_flag = &inductor_cpu_integer_div_error;
+    #pragma omp parallel
+    {
+        int tid = omp_get_thread_num();
+        {
+            std::unique_ptr<float []> buf_local_buffer_data_0 = std::make_unique<float []>(2048L);
+            float* local_buffer_data_0 = buf_local_buffer_data_0.get();
+            #pragma omp for
+            for(int64_t x0=static_cast<int64_t>(0L); x0<static_cast<int64_t>(64L); x0+=static_cast<int64_t>(1L))
+            {
+                {
+                    Welford<float> tmp_acc0 = Welford<float>();
+                    Welford<at::vec::Vectorized<float>> tmp_acc0_vec = Welford<at::vec::Vectorized<float>>();
+                    Welford<at::vec::Vectorized<float>> masked_tmp_acc0_vec = Welford<at::vec::Vectorized<float>>();
+                    static WelfordHelper<float, 4096> scalar_welford_helper0(static_cast<int64_t>(2048L));
+                    static WelfordHelper<at::vec::Vectorized<float>, 4096> welford_helper0(static_cast<int64_t>(128L));
+                    static WelfordHelper<at::vec::Vectorized<float>, 4096> masked_welford_helper0(static_cast<int64_t>(0L));
+                    for(int64_t x1=static_cast<int64_t>(0L); x1<static_cast<int64_t>(2048L); x1+=static_cast<int64_t>(16L))
+                    {
+                        {
+                            if(C10_LIKELY(x1 >= static_cast<int64_t>(0) && x1 < static_cast<int64_t>(2048L)))
+                            {
+                                auto tmp0 = at::vec::Vectorized<float>::loadu(in_ptr0 + static_cast<int64_t>(x1 + 2048L*x0), static_cast<int64_t>(16));
+                                tmp_acc0_vec = welford_combine(tmp_acc0_vec, tmp0, &welford_helper0);
+                            }
+                        }
+                    }
+                    tmp_acc0 = welford_combine(tmp_acc0, &scalar_welford_helper0);
+                    tmp_acc0_vec = welford_combine(tmp_acc0_vec, &welford_helper0);
+                    masked_tmp_acc0_vec = welford_combine(masked_tmp_acc0_vec, &masked_welford_helper0);
+                    tmp_acc0 = welford_combine(tmp_acc0, welford_vec_reduce_all(masked_tmp_acc0_vec));
+                    tmp_acc0 = welford_combine(tmp_acc0, welford_vec_reduce_all(tmp_acc0_vec));
+                    out_ptr0[static_cast<int64_t>(x0)] = static_cast<float>(tmp_acc0.mean);
+                    out_ptr1[static_cast<int64_t>(x0)] = static_cast<float>(tmp_acc0.m2);
+                }
+                for(int64_t x1=static_cast<int64_t>(0L); x1<static_cast<int64_t>(2048L); x1+=static_cast<int64_t>(16L))
+                {
+                    {
+                        if(C10_LIKELY(x1 >= static_cast<int64_t>(0) && x1 < static_cast<int64_t>(2048L)))
+                        {
+                            auto tmp0 = at::vec::Vectorized<float>::loadu(in_ptr0 + static_cast<int64_t>(x1 + 2048L*x0), static_cast<int64_t>(16));
+                            auto tmp1 = out_ptr0[static_cast<int64_t>(x0)];
+                            auto tmp4 = out_ptr1[static_cast<int64_t>(x0)];
+                            auto tmp12 = at::vec::Vectorized<float>::loadu(in_ptr1 + static_cast<int64_t>(x1), static_cast<int64_t>(16));
+                            auto tmp14 = at::vec::Vectorized<float>::loadu(in_ptr2 + static_cast<int64_t>(x1), static_cast<int64_t>(16));
+                            auto tmp2 = at::vec::Vectorized<float>(tmp1);
+                            auto tmp3 = tmp0 - tmp2;
+                            auto tmp5 = static_cast<float>(2048.0);
+                            auto tmp6 = tmp4 / tmp5;
+                            auto tmp7 = static_cast<float>(1e-05);
+                            auto tmp8 = float(tmp6 + tmp7);
+                            auto tmp9 = 1 / std::sqrt(tmp8);
+                            auto tmp10 = at::vec::Vectorized<float>(tmp9);
+                            auto tmp11 = tmp3 * tmp10;
+                            auto tmp13 = tmp11 * tmp12;
+                            auto tmp15 = tmp13 + tmp14;
+                            auto tmp16 = static_cast<float>(0.5);
+                            auto tmp17 = at::vec::Vectorized<float>(tmp16);
+                            auto tmp18 = tmp15 * tmp17;
+                            auto tmp19 = static_cast<float>(0.7071067811865476);
+                            auto tmp20 = at::vec::Vectorized<float>(tmp19);
+                            auto tmp21 = tmp15 * tmp20;
+                            auto tmp22 = tmp21.erf();
+                            auto tmp23 = static_cast<float>(1.0);
+                            auto tmp24 = at::vec::Vectorized<float>(tmp23);
+                            auto tmp25 = tmp22 + tmp24;
+                            auto tmp26 = tmp18 * tmp25;
+                            tmp15.store(local_buffer_data_0 + static_cast<int64_t>(x1));
+                            tmp26.store(out_ptr2 + static_cast<int64_t>(x1 + 2048L*x0));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    inductor_cpu_integer_div_error_flag = nullptr;
+    inductor_cpu_throw_if_integer_div_error(inductor_cpu_integer_div_error);
+}
+''')
+
+
+async_compile.wait(globals())
+del async_compile
+
+class Runner:
+    def __init__(self, partitions):
+        self.partitions = partitions
+
+    def recursively_apply_fns(self, fns):
+        new_callables = []
+        for fn, c in zip(fns, self.partitions):
+            new_callables.append(fn(c))
+        self.partitions = new_callables
+
+    def call(self, args):
+        arg0_1, arg1_1, arg2_1, arg3_1, arg4_1, arg5_1, arg6_1 = args
+        args.clear()
+        assert_size_stride_grouped((arg1_1, arg2_1, arg0_1), ((2048, ), (64, 512), (2048, 512)), ((1, ), (512, 1), (512, 1)), 'input')
+        buf0 = empty_strided_cpu((64, 2048), (2048, 1), torch.float32)
+        # Topologically Sorted Source Nodes: [h], Original ATen: [aten.t, aten.addmm]
+        extern_kernels.addmm(arg1_1, arg2_1, reinterpret_tensor(arg0_1, (512, 2048), (1, 512), 0), alpha=1, beta=1, out=buf0)
+        del arg0_1
+        del arg1_1
+        del arg2_1
+        assert_size_stride_grouped((arg3_1, arg4_1), ((2048, ), (2048, )), ((1, ), (1, )), 'input')
+        buf1 = empty_strided_cpu((64, 1), (1, 64), torch.float32)
+        buf2 = empty_strided_cpu((64, 1), (1, 64), torch.float32)
+        buf5 = empty_strided_cpu((64, 2048), (2048, 1), torch.float32)
+        assert_size_stride_grouped((arg6_1, arg5_1), ((512, ), (512, 2048)), ((1, ), (2048, 1)), 'input')
+        cpp_fused_gelu_native_layer_norm_0(buf0, arg3_1, arg4_1, buf1, buf2, buf5)
+        del arg3_1
+        del arg4_1
+        del buf0
+        del buf1
+        del buf2
+        buf6 = empty_strided_cpu((64, 512), (512, 1), torch.float32)
+        # Topologically Sorted Source Nodes: [h_2, linear_1], Original ATen: [aten.gelu, aten.t, aten.addmm]
+        extern_kernels.addmm(arg6_1, buf5, reinterpret_tensor(arg5_1, (2048, 512), (1, 2048), 0), alpha=1, beta=1, out=buf6)
+        del arg5_1
+        del arg6_1
+        return (buf6, )
+
+runner = Runner(partitions=[])
+call = runner.call
+recursively_apply_fns = runner.recursively_apply_fns
+
+
+def get_args():
+    from torch._dynamo.testing import rand_strided
+    arg0_1 = rand_strided((2048, 512), (512, 1), device='cpu', dtype=torch.float32)
+    arg1_1 = rand_strided((2048, ), (1, ), device='cpu', dtype=torch.float32)
+    arg2_1 = rand_strided((64, 512), (512, 1), device='cpu', dtype=torch.float32)
+    arg3_1 = rand_strided((2048, ), (1, ), device='cpu', dtype=torch.float32)
+    arg4_1 = rand_strided((2048, ), (1, ), device='cpu', dtype=torch.float32)
+    arg5_1 = rand_strided((512, 2048), (2048, 1), device='cpu', dtype=torch.float32)
+    arg6_1 = rand_strided((512, ), (1, ), device='cpu', dtype=torch.float32)
+    return [arg0_1, arg1_1, arg2_1, arg3_1, arg4_1, arg5_1, arg6_1]
+
+
+def benchmark_compiled_module(args, times=10, repeat=10):
+    from torch._inductor.utils import print_performance
+    fn = lambda: call(list(args))
+    return print_performance(fn, times=times, repeat=repeat, device='cpu')
+
+
+if __name__ == "__main__":
+    from torch._inductor.wrapper_benchmark import compiled_module_main
+    args = get_args()
+    compiled_module_main('None', lambda times, repeat: benchmark_compiled_module(args, times=times, repeat=repeat))

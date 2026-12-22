@@ -1,0 +1,537 @@
+	.target	sm_75
+
+	.elftype	@"ET_EXEC"
+
+
+//--------------------- .text._ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv --------------------------
+	.section	.text._ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv,"ax",@progbits
+	.sectioninfo	@"SHI_REGISTERS=4"
+	.align	128
+        .global         _ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv
+        .type           _ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv,@function
+        .size           _ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv,(.L_x_2 - _ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv)
+        .other          _ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv,@"STO_CUDA_ENTRY STV_DEFAULT"
+_ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv:
+.text._ZN3cub16_V_300200_SM_7506detail11EmptyKernelIvEEvv:
+	//## File "/cuda/include/cccl/cub/util_device.cuh", line 57
+        /*0000*/                   MOV R1, c[0x0][0x28] ;
+	//## File "/cuda/include/cccl/cub/util_device.cuh", line 58
+        /*0010*/                   EXIT ;
+.L_x_0:
+        /*0020*/                   BRA `(.L_x_0);
+        /*0030*/                   NOP;
+        /*0040*/                   NOP;
+        /*0050*/                   NOP;
+        /*0060*/                   NOP;
+        /*0070*/                   NOP;
+.L_x_2:
+
+
+//--------------------- .text._Z14ln_gelu_kernelPKfS0_S0_Pf --------------------------
+	.section	.text._Z14ln_gelu_kernelPKfS0_S0_Pf,"ax",@progbits
+	.sectioninfo	@"SHI_REGISTERS=44"
+	.align	128
+        .global         _Z14ln_gelu_kernelPKfS0_S0_Pf
+        .type           _Z14ln_gelu_kernelPKfS0_S0_Pf,@function
+        .size           _Z14ln_gelu_kernelPKfS0_S0_Pf,(.L_x_3 - _Z14ln_gelu_kernelPKfS0_S0_Pf)
+        .other          _Z14ln_gelu_kernelPKfS0_S0_Pf,@"STO_CUDA_ENTRY STV_DEFAULT"
+_Z14ln_gelu_kernelPKfS0_S0_Pf:
+.text._Z14ln_gelu_kernelPKfS0_S0_Pf:
+	//## File "/kernels/ln_gelu.cu", line 24
+        /*0000*/                   MOV R1, c[0x0][0x28] ;
+	//## File "/kernels/ln_gelu.cu", line 27
+        /*0010*/                   S2R R20, SR_TID.X ;
+	//## File "/kernels/ln_gelu.cu", line 29
+        /*0020*/                   ULDC.64 UR4, c[0x0][0x160] ;
+	//## File "/kernels/ln_gelu.cu", line 27
+        /*0030*/                   S2R R2, SR_CTAID.X ;
+        /*0040*/                   SHF.L.U32 R13, R20, 0x3, RZ ;
+	//## File "/kernels/ln_gelu.cu", line 28
+        /*0050*/                   SHF.L.U32 R2, R2, 0xb, RZ ;
+        /*0060*/                   SHF.R.S32.HI R0, RZ, 0x1f, R13 ;
+        /*0070*/                   IADD3 R3, P0, R13, R2, RZ ;
+        /*0080*/                   LEA.HI.X.SX32 R4, R2, R0, 0x1, P0 ;
+        /*0090*/                   SHF.L.U32 R2, R3.reuse, 0x2, RZ ;
+        /*00a0*/                   SHF.L.U64.HI R3, R3, 0x2, R4 ;
+	//## File "/kernels/ln_gelu.cu", line 29
+        /*00b0*/                   LDG.E.128.CONSTANT.SYS R8, [R2.64+UR4] ;
+        /*00c0*/                   LDG.E.128.CONSTANT.SYS R4, [R2.64+UR4+0x10] ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*00d0*/                   ULDC.64 UR4, c[0x0][0x168] ;
+        /*00e0*/                   ULDC.64 UR6, c[0x0][0x170] ;
+	//## File "/kernels/ln_gelu.cu", line 32
+        /*00f0*/                   FADD R12, RZ, R8 ;
+        /*0100*/                   FADD R15, R9, R12 ;
+        /*0110*/                   FADD R12, R10, R15 ;
+        /*0120*/                   FADD R15, R11, R12 ;
+        /*0130*/                   FADD R12, R4, R15 ;
+        /*0140*/                   FADD R15, R5, R12 ;
+        /*0150*/                   FADD R12, R6, R15 ;
+        /*0160*/                   FADD R14, R7, R12 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0170*/                   SHFL.BFLY PT, R15, R14, 0x10, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0180*/                   FADD R15, R14, R15 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0190*/                   SHFL.BFLY PT, R12, R15, 0x8, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01a0*/                   FADD R16, R15, R12 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01b0*/                   SHFL.BFLY PT, R17, R16, 0x4, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01c0*/                   FADD R17, R16, R17 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01d0*/                   SHFL.BFLY PT, R12, R17, 0x2, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01e0*/                   FADD R18, R17, R12 ;
+	//## File "/kernels/ln_gelu.cu", line 15 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*01f0*/                   LOP3.LUT P0, R12, R20, 0x1f, RZ, 0xc0, !PT ;
+	//## File "/kernels/ln_gelu.cu", line 16 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0200*/                   SHF.R.U32.HI R20, RZ, 0x3, R20 ;
+	//## File "/kernels/ln_gelu.cu", line 18 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0210*/                   ISETP.GT.U32.AND P1, PT, R12, 0x7, PT ;
+	//## File "/kernels/ln_gelu.cu", line 15 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0220*/                   LOP3.LUT R14, R20, 0x1ffffffc, RZ, 0xc0, !PT ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0230*/                   SHFL.BFLY PT, R19, R18, 0x1, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 18 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0240*/                   MOV R20, RZ ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0250*/              @!P0 FADD R19, R18, R19 ;
+	//## File "/kernels/ln_gelu.cu", line 16 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0260*/              @!P0 STS [R14], R19 ;
+	//## File "/kernels/ln_gelu.cu", line 17 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0270*/                   BAR.SYNC 0x0 ;
+	//## File "/kernels/ln_gelu.cu", line 18 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0280*/              @!P1 LDS.U R20, [R12.X4] ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0290*/                   SHFL.BFLY PT, R15, R20, 0x4, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*02a0*/                   FADD R17, R15, R20 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*02b0*/                   SHFL.BFLY PT, R16, R17, 0x2, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*02c0*/                   FADD R18, R17, R16 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*02d0*/                   SHFL.BFLY PT, R15, R18, 0x1, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*02e0*/                   FADD R21, R18, R15 ;
+	//## File "/kernels/ln_gelu.cu", line 35
+        /*02f0*/                   FFMA R8, R21.reuse, -0.00048828125, R8 ;
+        /*0300*/                   FFMA R9, R21.reuse, -0.00048828125, R9 ;
+        /*0310*/                   FFMA R16, R8, R8, RZ ;
+        /*0320*/                   FFMA R15, R21, -0.00048828125, R10 ;
+        /*0330*/                   FFMA R10, R9, R9, R16 ;
+        /*0340*/                   FFMA R16, R21, -0.00048828125, R11 ;
+        /*0350*/                   FFMA R11, R15, R15, R10 ;
+        /*0360*/                   FFMA R17, R21.reuse, -0.00048828125, R4 ;
+        /*0370*/                   FFMA R4, R16, R16, R11 ;
+        /*0380*/                   FFMA R18, R21, -0.00048828125, R5 ;
+        /*0390*/                   FFMA R5, R17, R17, R4 ;
+        /*03a0*/                   FFMA R19, R21, -0.00048828125, R6 ;
+        /*03b0*/                   FFMA R4, R18, R18, R5 ;
+        /*03c0*/                   FFMA R20, R21, -0.00048828125, R7 ;
+        /*03d0*/                   FFMA R5, R19, R19, R4 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*03e0*/                   SHF.L.U32 R4, R13, 0x2, RZ ;
+	//## File "/kernels/ln_gelu.cu", line 35
+        /*03f0*/                   FFMA R6, R20, R20, R5 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0400*/                   SHFL.BFLY PT, R5, R6, 0x10, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0410*/                   FADD R7, R6, R5 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0420*/                   SHF.L.U64.HI R5, R13, 0x2, R0 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0430*/                   SHFL.BFLY PT, R10, R7, 0x8, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0440*/                   LDG.E.CONSTANT.SYS R33, [R4.64+UR4] ;
+        /*0450*/                   LDG.E.CONSTANT.SYS R35, [R4.64+UR6] ;
+        /*0460*/                   LDG.E.CONSTANT.SYS R11, [R4.64+UR4+0x4] ;
+        /*0470*/                   LDG.E.CONSTANT.SYS R34, [R4.64+UR6+0x4] ;
+        /*0480*/                   LDG.E.CONSTANT.SYS R32, [R4.64+UR4+0x8] ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0490*/                   FADD R10, R7, R10 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*04a0*/                   LDG.E.CONSTANT.SYS R13, [R4.64+UR6+0x8] ;
+        /*04b0*/                   LDG.E.CONSTANT.SYS R29, [R4.64+UR4+0xc] ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*04c0*/                   SHFL.BFLY PT, R21, R10, 0x4, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*04d0*/                   LDG.E.CONSTANT.SYS R30, [R4.64+UR6+0xc] ;
+        /*04e0*/                   LDG.E.CONSTANT.SYS R27, [R4.64+UR4+0x10] ;
+        /*04f0*/                   LDG.E.CONSTANT.SYS R28, [R4.64+UR6+0x10] ;
+        /*0500*/                   LDG.E.CONSTANT.SYS R26, [R4.64+UR4+0x14] ;
+        /*0510*/                   LDG.E.CONSTANT.SYS R25, [R4.64+UR6+0x14] ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0520*/                   FADD R21, R10, R21 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0530*/                   LDG.E.CONSTANT.SYS R24, [R4.64+UR4+0x18] ;
+        /*0540*/                   LDG.E.CONSTANT.SYS R23, [R4.64+UR6+0x18] ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0550*/                   SHFL.BFLY PT, R0, R21, 0x2, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 18 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0560*/                   MOV R6, RZ ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0570*/                   LDG.E.CONSTANT.SYS R22, [R4.64+UR6+0x1c] ;
+	//## File "/kernels/ln_gelu.cu", line 20 inlined at "/kernels/ln_gelu.cu", line 33
+	//## File "/kernels/ln_gelu.cu", line 33
+        /*0580*/                   BAR.SYNC 0x0 ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0590*/                   FADD R0, R21, R0 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*05a0*/                   LDG.E.CONSTANT.SYS R21, [R4.64+UR4+0x1c] ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 14
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*05b0*/                   SHFL.BFLY PT, R7, R0, 0x1, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 14 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*05c0*/                   FADD R37, R0, R7 ;
+	//## File "/kernels/ln_gelu.cu", line 16 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*05d0*/              @!P0 STS [R14], R37 ;
+	//## File "/kernels/ln_gelu.cu", line 17 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*05e0*/                   BAR.SYNC 0x0 ;
+	//## File "/kernels/ln_gelu.cu", line 18 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*05f0*/              @!P1 LDS.U R6, [R12.X4] ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0600*/                   SHFL.BFLY PT, R7, R6, 0x4, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0610*/                   FADD R7, R7, R6 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0620*/                   SHFL.BFLY PT, R0, R7, 0x2, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0630*/                   FADD R10, R7, R0 ;
+	//## File "/cuda/include/sm_30_intrinsics.hpp", line 449 inlined at "/kernels/ln_gelu.cu", line 19
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0640*/                   SHFL.BFLY PT, R31, R10, 0x1, 0x1f ;
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0650*/                   MOV R0, 0x3a000000 ;
+	//## File "/kernels/ln_gelu.cu", line 19 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0660*/                   FADD R31, R10, R31 ;
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0670*/                   FFMA R14, R31, R0, 9.9999997473787516356e-06 ;
+	//## File "/kernels/ln_gelu.cu", line 20 inlined at "/kernels/ln_gelu.cu", line 36
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0680*/                   BAR.SYNC 0x0 ;
+	//## File "/kernels/ln_gelu.cu", line 36
+        /*0690*/                   FSETP.GEU.AND P0, PT, |R14|, 1.175494350822287508e-38, PT ;
+        /*06a0*/              @!P0 FMUL R14, R14, 16777216 ;
+        /*06b0*/                   MUFU.RSQ R31, R14 ;
+        /*06c0*/              @!P0 FMUL R31, R31, 4096 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*06d0*/                   FMUL R0, R8, R31 ;
+        /*06e0*/                   FFMA R0, R0, R33, R35 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*06f0*/                   FMUL R33, R0, 0.70710676908493041992 ;
+        /*0700*/                   MOV R10, 0x388e49b7 ;
+        /*0710*/                   MOV R7, 0x3a73c723 ;
+        /*0720*/                   FMUL R6, R33.reuse, R33 ;
+        /*0730*/                   FSETP.GE.AND P3, PT, |R33|.reuse, 1.0037584304809570312, PT ;
+        /*0740*/                   MOV R4, 0x3be3e044 ;
+        /*0750*/                   FSEL R35, |R33|, R6, P3 ;
+        /*0760*/                   FSEL R8, R10, 6.7498600401449948549e-05, P3 ;
+        /*0770*/                   FSEL R5, -R7, -0.00076476467074826359749, P3 ;
+        /*0780*/                   MOV R6, 0x3d19b6f7 ;
+        /*0790*/                   FSEL R12, R4, 0.0051430170424282550812, P3 ;
+        /*07a0*/                   FFMA R8, R35.reuse, R8, R5 ;
+        /*07b0*/                   FSEL R14, -R6, -0.026827244088053703308, P3 ;
+        /*07c0*/                   MOV R5, 0x3e2072ab ;
+        /*07d0*/                   FFMA R8, R35, R8, R12 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*07e0*/                   FMUL R9, R9, R31.reuse ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*07f0*/                   FSEL R12, R5, 0.11282869428396224976, P3 ;
+        /*0800*/                   FFMA R14, R35, R8, R14 ;
+        /*0810*/                   MOV R8, 0x3f6a18f3 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0820*/                   FMUL R15, R15, R31 ;
+        /*0830*/                   FFMA R9, R11, R9, R34 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0840*/                   MOV R11, 0x3f20f3eb ;
+        /*0850*/                   FFMA R14, R35, R14, R12 ;
+        /*0860*/                   FSEL R34, R8, -0.37612557411193847656, P3 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0870*/                   FFMA R12, R32, R15, R13 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0880*/                   FSEL R13, R11, 0.1283791661262512207, P3 ;
+        /*0890*/                   FMUL R15, R9, 0.70710676908493041992 ;
+        /*08a0*/                   FFMA R34, R35, R14, R34 ;
+        /*08b0*/                   FMUL R14, R12, 0.70710676908493041992 ;
+        /*08c0*/                   FSETP.GE.AND P2, PT, |R15|.reuse, 1.0037584304809570312, PT ;
+        /*08d0*/                   FMUL R32, R15, R15 ;
+        /*08e0*/                   FFMA R36, R35, R34, R13 ;
+        /*08f0*/                   FSETP.GE.AND P1, PT, |R14|.reuse, 1.0037584304809570312, PT ;
+        /*0900*/                   FMUL R13, R14, R14 ;
+        /*0910*/                   FSEL R34, |R15|, R32, P2 ;
+        /*0920*/                   FSEL R35, R10, 6.7498600401449948549e-05, P2 ;
+        /*0930*/                   FSEL R32, |R14|, R13, P1 ;
+        /*0940*/                   FFMA R13, R33, R36, R33 ;
+        /*0950*/                   FSEL R37, -R7, -0.00076476467074826359749, P2 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0960*/                   FMUL R16, R16, R31 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0970*/                   FFMA R37, R34, R35, R37 ;
+        /*0980*/               @P3 MUFU.EX2 R35, -|R13| ;
+        /*0990*/                   FSEL R39, R10, 6.7498600401449948549e-05, P1 ;
+        /*09a0*/                   FSEL R38, -R7, -0.00076476467074826359749, P1 ;
+        /*09b0*/                   FSEL R36, R4.reuse, 0.0051430170424282550812, P2 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*09c0*/                   FFMA R29, R29, R16, R30 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*09d0*/                   FSEL R40, R4, 0.0051430170424282550812, P1 ;
+        /*09e0*/                   FFMA R39, R32, R39, R38 ;
+        /*09f0*/                   FSEL R16, -R6, -0.026827244088053703308, P2 ;
+        /*0a00*/                   FFMA R37, R34, R37, R36 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0a10*/                   FMUL R36, R17, R31 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0a20*/                   FSEL R17, -R6, -0.026827244088053703308, P1 ;
+        /*0a30*/                   FFMA R39, R32, R39, R40 ;
+        /*0a40*/                   FFMA R37, R34, R37, R16 ;
+        /*0a50*/                   FMUL R16, R29, 0.70710676908493041992 ;
+        /*0a60*/                   FFMA R39, R32, R39, R17 ;
+        /*0a70*/                   FSEL R17, R5, 0.11282869428396224976, P2 ;
+        /*0a80*/               @P3 FADD R30, -R35, 1 ;
+        /*0a90*/                   FSETP.GE.AND P0, PT, |R16|.reuse, 1.0037584304809570312, PT ;
+        /*0aa0*/                   FMUL R35, R16, R16 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0ab0*/                   FMUL R18, R18, R31.reuse ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0ac0*/               @P3 LOP3.LUT R13, R30, 0x80000000, R33, 0xb8, !PT ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0ad0*/                   FMUL R19, R19, R31 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0ae0*/                   FSEL R30, |R16|, R35, P0 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0af0*/                   FMUL R20, R20, R31 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0b00*/                   FSEL R31, R5, 0.11282869428396224976, P1 ;
+        /*0b10*/                   FFMA R37, R34, R37, R17 ;
+        /*0b20*/                   FSEL R17, R10, 6.7498600401449948549e-05, P0 ;
+        /*0b30*/                   FSEL R35, -R7, -0.00076476467074826359749, P0 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0b40*/                   FFMA R27, R27, R36, R28 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0b50*/                   FSEL R33, R8, -0.37612557411193847656, P1 ;
+        /*0b60*/                   FFMA R31, R32, R39, R31 ;
+        /*0b70*/                   FSEL R28, R8, -0.37612557411193847656, P2 ;
+        /*0b80*/                   FFMA R35, R30, R17, R35 ;
+        /*0b90*/                   FSEL R36, R4, 0.0051430170424282550812, P0 ;
+        /*0ba0*/                   FMUL R17, R27, 0.70710676908493041992 ;
+        /*0bb0*/                   FFMA R33, R32, R31, R33 ;
+        /*0bc0*/                   FSEL R31, R11.reuse, 0.1283791661262512207, P2 ;
+        /*0bd0*/                   FFMA R37, R34, R37, R28 ;
+        /*0be0*/                   FFMA R39, R30, R35, R36 ;
+        /*0bf0*/                   FSEL R35, R11, 0.1283791661262512207, P1 ;
+        /*0c00*/                   FMUL R28, R17.reuse, R17 ;
+        /*0c10*/                   FSETP.GE.AND P3, PT, |R17|.reuse, 1.0037584304809570312, PT ;
+        /*0c20*/                   FSEL R36, -R6, -0.026827244088053703308, P0 ;
+        /*0c30*/                   FFMA R34, R34, R37, R31 ;
+        /*0c40*/                   FSEL R28, |R17|, R28, P3 ;
+        /*0c50*/                   FFMA R31, R32, R33, R35 ;
+        /*0c60*/                   FSEL R41, R10, 6.7498600401449948549e-05, P3 ;
+        /*0c70*/                   FSEL R38, -R7, -0.00076476467074826359749, P3 ;
+        /*0c80*/                   FFMA R39, R30, R39, R36 ;
+        /*0c90*/                   FSEL R32, R5, 0.11282869428396224976, P0 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0ca0*/                   FFMA R18, R26, R18, R25 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0cb0*/                   FSEL R33, R4, 0.0051430170424282550812, P3 ;
+        /*0cc0*/                   FFMA R41, R28, R41, R38 ;
+        /*0cd0*/                   FSEL R26, R8, -0.37612557411193847656, P0 ;
+        /*0ce0*/                   FFMA R39, R30, R39, R32 ;
+        /*0cf0*/                   FSEL R32, -R6, -0.026827244088053703308, P3 ;
+        /*0d00*/                   FMUL R25, R18, 0.70710676908493041992 ;
+        /*0d10*/                   FFMA R41, R28, R41, R33 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0d20*/                   FFMA R19, R24, R19, R23 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0d30*/                   FFMA R33, R30, R39, R26 ;
+        /*0d40*/                   FSEL R26, R11, 0.1283791661262512207, P0 ;
+        /*0d50*/                   FMUL R24, R25.reuse, R25 ;
+        /*0d60*/                   FSETP.GE.AND P4, PT, |R25|, 1.0037584304809570312, PT ;
+        /*0d70*/                   FFMA R41, R28, R41, R32 ;
+        /*0d80*/                   FSEL R32, R5, 0.11282869428396224976, P3 ;
+        /*0d90*/                   FMUL R23, R19, 0.70710676908493041992 ;
+        /*0da0*/                   FSEL R24, |R25|, R24, P4 ;
+        /*0db0*/                   FFMA R33, R30, R33, R26 ;
+        /*0dc0*/                   FSEL R35, R10, 6.7498600401449948549e-05, P4 ;
+        /*0dd0*/                   FMUL R26, R23, R23 ;
+        /*0de0*/                   FSEL R36, -R7, -0.00076476467074826359749, P4 ;
+        /*0df0*/                   FFMA R41, R28, R41, R32 ;
+        /*0e00*/                   FSETP.GE.AND P5, PT, |R23|, 1.0037584304809570312, PT ;
+        /*0e10*/                   FSEL R32, R4, 0.0051430170424282550812, P4 ;
+        /*0e20*/                   FFMA R35, R24, R35, R36 ;
+        /*0e30*/                   FSEL R26, |R23|, R26, P5 ;
+        /*0e40*/                   FSEL R37, R10, 6.7498600401449948549e-05, P5 ;
+        /*0e50*/                   FSEL R38, -R7, -0.00076476467074826359749, P5 ;
+	//## File "/kernels/ln_gelu.cu", line 39
+        /*0e60*/                   FFMA R20, R21, R20, R22 ;
+	//## File "/kernels/ln_gelu.cu", line 40
+        /*0e70*/                   FSEL R30, R8, -0.37612557411193847656, P3 ;
+        /*0e80*/                   FFMA R35, R24, R35, R32 ;
+        /*0e90*/                   FSEL R36, -R6, -0.026827244088053703308, P4 ;
+        /*0ea0*/                   FFMA R37, R26, R37, R38 ;
+        /*0eb0*/                   FSEL R32, R4, 0.0051430170424282550812, P5 ;
+        /*0ec0*/                   FFMA R41, R28, R41, R30 ;
+        /*0ed0*/                   FSEL R22, R11, 0.1283791661262512207, P3 ;
+        /*0ee0*/                   FMUL R21, R20, 0.70710676908493041992 ;
+        /*0ef0*/                   FFMA R35, R24, R35, R36 ;
+        /*0f00*/                   FSEL R36, -R6, -0.026827244088053703308, P5 ;
+        /*0f10*/                   FFMA R37, R26, R37, R32 ;
+        /*0f20*/                   FSEL R32, R5, 0.11282869428396224976, P4 ;
+        /*0f30*/                   FFMA R30, R28, R41, R22 ;
+        /*0f40*/                   FSETP.GE.AND P6, PT, |R21|.reuse, 1.0037584304809570312, PT ;
+        /*0f50*/                   FMUL R28, R21, R21 ;
+        /*0f60*/                   FFMA R37, R26, R37, R36 ;
+        /*0f70*/                   FSEL R36, -R7, -0.00076476467074826359749, P6 ;
+        /*0f80*/                   FFMA R35, R24, R35, R32 ;
+        /*0f90*/                   FSEL R32, R10, 6.7498600401449948549e-05, P6 ;
+        /*0fa0*/                   FSEL R7, |R21|, R28, P6 ;
+        /*0fb0*/                   FSEL R38, R4, 0.0051430170424282550812, P6 ;
+        /*0fc0*/                   FSEL R10, R8, -0.37612557411193847656, P4 ;
+        /*0fd0*/                   FFMA R32, R7, R32, R36 ;
+        /*0fe0*/                   FSEL R6, -R6, -0.026827244088053703308, P6 ;
+        /*0ff0*/                   FSEL R28, R5, 0.11282869428396224976, P5 ;
+        /*1000*/                   FFMA R38, R7, R32, R38 ;
+        /*1010*/                   FSEL R32, R11, 0.1283791661262512207, P4 ;
+        /*1020*/                   FFMA R35, R24, R35, R10 ;
+        /*1030*/                   FFMA R10, R17, R30, R17 ;
+        /*1040*/                   FSEL R30, R5, 0.11282869428396224976, P6 ;
+        /*1050*/                   FFMA R38, R7.reuse, R38, R6 ;
+        /*1060*/                   FSEL R36, R8, -0.37612557411193847656, P5 ;
+        /*1070*/                   FFMA R37, R26, R37, R28 ;
+        /*1080*/                   FFMA R24, R24, R35, R32 ;
+        /*1090*/                   FSEL R32, R8, -0.37612557411193847656, P6 ;
+        /*10a0*/                   FFMA R30, R7, R38, R30 ;
+        /*10b0*/                   FSEL R5, R11.reuse, 0.1283791661262512207, P5 ;
+        /*10c0*/                   FFMA R37, R26, R37, R36 ;
+        /*10d0*/                   FSEL R11, R11, 0.1283791661262512207, P6 ;
+        /*10e0*/                   FFMA R31, R14, R31, R14 ;
+        /*10f0*/                   FFMA R30, R7, R30, R32 ;
+        /*1100*/                   FFMA R26, R26, R37, R5 ;
+        /*1110*/                   FFMA R34, R15, R34, R15 ;
+        /*1120*/                   FFMA R30, R7, R30, R11 ;
+        /*1130*/               @P1 MUFU.EX2 R4, -|R31| ;
+        /*1140*/                   FFMA R33, R16, R33, R16 ;
+        /*1150*/                   FFMA R26, R23, R26, R23 ;
+        /*1160*/                   FFMA R24, R25, R24, R25 ;
+        /*1170*/                   FFMA R30, R21, R30, R21 ;
+        /*1180*/               @P2 MUFU.EX2 R22, -|R34| ;
+        /*1190*/               @P0 MUFU.EX2 R28, -|R33| ;
+        /*11a0*/               @P5 MUFU.EX2 R7, -|R26| ;
+        /*11b0*/               @P3 MUFU.EX2 R6, -|R10| ;
+        /*11c0*/               @P4 MUFU.EX2 R8, -|R24| ;
+        /*11d0*/               @P6 MUFU.EX2 R11, -|R30| ;
+        /*11e0*/               @P1 FADD R5, -R4, 1 ;
+        /*11f0*/               @P2 FADD R22, -R22, 1 ;
+        /*1200*/               @P5 FADD R4, -R7, 1 ;
+        /*1210*/               @P1 LOP3.LUT R31, R5, 0x80000000, R14, 0xb8, !PT ;
+        /*1220*/               @P0 FADD R5, -R28, 1 ;
+        /*1230*/               @P2 LOP3.LUT R34, R22, 0x80000000, R15, 0xb8, !PT ;
+        /*1240*/               @P3 FADD R6, -R6, 1 ;
+        /*1250*/               @P4 FADD R8, -R8, 1 ;
+        /*1260*/               @P0 LOP3.LUT R33, R5, 0x80000000, R16, 0xb8, !PT ;
+        /*1270*/               @P6 FADD R14, -R11, 1 ;
+        /*1280*/               @P5 LOP3.LUT R26, R4, 0x80000000, R23, 0xb8, !PT ;
+        /*1290*/                   FMUL R5, R0, 0.5 ;
+        /*12a0*/               @P3 LOP3.LUT R10, R6, 0x80000000, R17, 0xb8, !PT ;
+        /*12b0*/                   FADD R4, R13, 1 ;
+        /*12c0*/               @P4 LOP3.LUT R24, R8, 0x80000000, R25, 0xb8, !PT ;
+        /*12d0*/                   FMUL R9, R9, 0.5 ;
+        /*12e0*/               @P6 LOP3.LUT R30, R14, 0x80000000, R21, 0xb8, !PT ;
+        /*12f0*/                   FADD R34, R34, 1 ;
+        /*1300*/                   FMUL R4, R4, R5 ;
+        /*1310*/                   FMUL R7, R12, 0.5 ;
+        /*1320*/                   FADD R6, R31, 1 ;
+        /*1330*/                   FMUL R5, R34, R9 ;
+        /*1340*/                   FMUL R27, R27, 0.5 ;
+        /*1350*/                   FADD R10, R10, 1 ;
+        /*1360*/                   FMUL R0, R29, 0.5 ;
+        /*1370*/                   FADD R33, R33, 1 ;
+        /*1380*/                   FMUL R9, R18, 0.5 ;
+        /*1390*/                   FMUL R19, R19, 0.5 ;
+        /*13a0*/                   FMUL R11, R20, 0.5 ;
+        /*13b0*/                   FADD R24, R24, 1 ;
+        /*13c0*/                   FADD R26, R26, 1 ;
+        /*13d0*/                   FADD R30, R30, 1 ;
+        /*13e0*/                   FMUL R6, R6, R7 ;
+        /*13f0*/                   FMUL R8, R10, R27 ;
+        /*1400*/                   FMUL R7, R33, R0 ;
+        /*1410*/                   FMUL R9, R24, R9 ;
+        /*1420*/                   FMUL R10, R26, R19 ;
+        /*1430*/                   FMUL R11, R30, R11 ;
+	//## File "/kernels/ln_gelu.cu", line 43
+        /*1440*/                   ULDC.64 UR4, c[0x0][0x178] ;
+        /*1450*/                   STG.E.128.SYS [R2.64+UR4], R4 ;
+	//## File "/kernels/ln_gelu.cu", line 44
+        /*1460*/                   STG.E.128.SYS [R2.64+UR4+0x10], R8 ;
+	//## File "/kernels/ln_gelu.cu", line 45
+        /*1470*/                   EXIT ;
+.L_x_1:
+        /*1480*/                   BRA `(.L_x_1);
+        /*1490*/                   NOP;
+        /*14a0*/                   NOP;
+        /*14b0*/                   NOP;
+        /*14c0*/                   NOP;
+        /*14d0*/                   NOP;
+        /*14e0*/                   NOP;
+        /*14f0*/                   NOP;
+.L_x_3:
