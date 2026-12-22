@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An interactive isometric view of how PyTorch compiles an MLP block, from Python through FX, ATen, Inductor and Triton or CUDA kernels down to PTX and SASS. Sample data.">
+<title>MLP Compile Stack Explorer</title>
+<meta name="claude:search" content="A design mock of a compiler explorer for a PyTorch MLP block, drawn as an isometric stack of tensors from Python through FX, ATen, Inductor and Triton or CUDA kernels down to PTX and SASS. Every label is a fact a capture could produce, shown with its source; machine-code levels show how many instructions each op produced. Dark navy developer tool in three columns like Compiler Explorer (godbolt).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0d2d4f;--code:#071b31;--line:rgba(143,211,255,.16);--ink:#f2f7fc;--mute:#9db4cd;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:10px 20px 6px}
+header h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.seg{display:flex;background:rgba(143,211,255,.08);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--mute)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--sky);color:#0a2540;font-weight:600}
+.prov{flex:1 1 480px;display:flex;flex-wrap:wrap;gap:2px 14px;font:12px/1.5 "JetBrains Mono",monospace;color:var(--mute);padding:4px 10px;border:1px solid var(--line);border-radius:8px}
+.prov b{color:var(--ink);font-weight:500}
+.prov .warn{color:#ED93B1}
+.lg{display:flex;flex-wrap:wrap;gap:3px 14px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--mute);flex:1 1 480px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.lg li.hd{color:var(--ink);font-weight:500}
+.lg i.hat{background:repeating-linear-gradient(45deg,rgba(67,90,126,.9) 0 3px,#9db4cd 3px 4px)}
+.lg s{display:inline-block;width:22px;height:0;margin-right:7px;vertical-align:4px;border-top:2px solid var(--sky);text-decoration:none}
+details.gl{font-size:13px;color:var(--mute)}
+details.gl[open]{flex-basis:100%}
+details.gl summary{cursor:pointer;color:var(--sky);width:max-content;padding:2px 0}
+details.gl dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0 4px;max-width:1100px}
+details.gl dt{color:var(--ink);font-weight:500}
+details.gl dd{margin:0}
+</style>
+<header>
+<h1>MLP Compile Stack Explorer</h1>
+<div class="seg" role="group" aria-label="Target">
+<button data-t="gpu" aria-pressed="true">GPU · Triton</button>
+<button data-t="cuda" aria-pressed="false">GPU · CUDA</button>
+</div>
+<ul class="lg" id="lg" aria-label="Legend for the selected block" aria-live="polite"></ul>
+<div class="prov" aria-label="Capture provenance">
+<span>torch <b>2.x</b></span><span>triton <b>3.x</b></span><span>CUDA <b>12.x</b></span><span>device <b>Tesla T4 · sm_75 · 40 SMs</b></span><span>mode <b>"default"</b></span><span>hook <b>v0</b></span><span class="warn">sample data, hand-written in the real formats for this mock</span>
+</div>
+<details class="gl"><summary>Glossary</summary>
+<dl>
+<dt>Python</dt><dd>Your source file. A block is a value an FX node's stack trace points to.</dd>
+<dt>FX graph</dt><dd>The graph TorchDynamo captured. One block per tensor-producing node.</dd>
+<dt>ATen IR</dt><dd>The graph AOTAutograd produced after decomposition. One block per ATen op.</dd>
+<dt>Inductor</dt><dd>The same tensors after scheduling, showing only what is stored. Blue: a buffer that is kept in memory. Pink: on chip only, because its buffer was removed by fusion or it was inlined into a loop body. A pink block here still has the whole tensor's footprint; inside the kernel the same color shows one program's piece.</dd>
+<dt>Kernels</dt><dd>The code that runs. A pink floor is a kernel whose values stay on chip; the blue block on it is what the kernel writes to memory. Hatched regions are library calls, whose insides are not visible.</dd>
+<dt>TTIR, TTGIR</dt><dd>Triton's intermediate representations of one program. TTGIR adds a layout: which thread holds which element.</dd>
+<dt>LLVM IR, PTX, SASS</dt><dd>One thread's code: every thread runs the same instructions on its own slice of the data. A block's height grows with the number of instructions in the compiled kernel whose debug line info points to that op (or to that line of your source), on a square-root scale. The count is of instructions in the binary, not instructions executed: a fact says whether they sit inside a loop. In the listing, a fold under an instruction holds the rest of that line's instructions.</dd>
+<dt>nvcc (CUDA path)</dt><dd>nvcc compiles your .cu through its own LLVM-based stages (NVVM IR) before PTX, but does not save them in a readable form, so they are not shown. There is no tile-level stage like TTIR or TTGIR: in CUDA you write per-thread code, and the layout TTGIR records is written by hand in your .cu.</dd>
+<dt>Thread-local scratch (CPU)</dt><dd>On CPU, Inductor can keep an intermediate in a small per-thread array instead of a full buffer. It lives in memory, usually in cache, so it gets its own color rather than "on chip only".</dd>
+<dt>Legend</dt><dd>Shows only the labels that the selected block and its connections use.</dd>
+<dt>Lines</dt><dd>A link between levels. Where each link comes from (a stack trace, node provenance, buffer origins, source locations, or our hook in Inductor's code generator) is listed in the selected block's facts.</dd>
+</dl>
+</details>
+</header>
+
+<style>
+main{flex:1;min-height:660px;display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.55fr) minmax(0,1.15fr);gap:12px;padding:0 16px 12px}
+.pane{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-radius:12px;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:8px 14px;border-bottom:1px solid var(--line);min-height:52px}
+.ph h2{margin:0;font-size:14px;font-weight:600}
+.ph span{font-size:13px;color:var(--mute);font-family:"JetBrains Mono",monospace}
+.pill{border:1px solid rgba(143,211,255,.4);background:none;border-radius:999px;padding:5px 12px;min-height:34px;cursor:pointer;font-size:13px;color:var(--sky)}
+.pill:hover{background:rgba(143,211,255,.1)}
+.pill[aria-pressed=true]{background:var(--sky);color:#0a2540;font-weight:600}
+.code{position:relative;flex:1;min-height:0;overflow:auto;background:var(--code);font:12.5px/1.65 "JetBrains Mono",ui-monospace,Menlo,monospace;padding:8px 0 24px}
+.ln{display:flex;white-space:pre;padding-right:18px;border-left:3px solid transparent;min-width:max-content}
+.ln .no{flex:none;width:3.4em;padding-right:1.1em;text-align:right;color:#4d6886;user-select:none}
+.ln.k{cursor:pointer}
+.ln.k:hover{background:rgba(143,211,255,.08)}
+.ln.dim{opacity:.5}
+.ln.on{background:rgba(143,211,255,.08);border-left-color:rgba(143,211,255,.45)}
+.ln.sel{background:rgba(143,211,255,.2);border-left-color:var(--sky)}
+.ln.fold{color:#6f8cad;font-family:"Hanken Grotesk",sans-serif;font-size:12.5px;padding:2px 0}
+.ln.fold .no{color:#3f5a78}
+.ln.sep{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:12px;padding:6px 0 2px;border-top:1px solid var(--line)}
+.c{color:#6f8cad}.s{color:#9ee6d4}.n{color:#c9b8ff}.kw{color:var(--sky)}.f{color:#fff;font-weight:500}
+#stage{position:relative;flex:1;min-height:0;overflow-y:auto;padding:6px 8px 10px}
+#sc{width:100%;height:auto;display:block}
+#sc .ob,#sc .rg{cursor:pointer;outline:none}
+#sc .ob:focus-visible polygon,#sc .rg:focus-visible{stroke:#fff;stroke-width:2}
+#sc .lvl,#sc .tg{cursor:pointer}
+#sc .lvl:hover .lt,#sc .lvl.cur .lt{fill:var(--sky)}
+#sc .tg text{font:600 13px "Hanken Grotesk",sans-serif;fill:#ED93B1}
+#sc .tg:hover text{text-decoration:underline}
+.lt{font:600 16px "Hanken Grotesk",sans-serif;fill:var(--ink)}
+.ls{font:12px "JetBrains Mono",monospace;fill:var(--mute)}
+.lc{font:500 13px "Hanken Grotesk",sans-serif;fill:var(--sky)}
+.gapnote{font:italic 12px "Hanken Grotesk",sans-serif;fill:var(--mute)}
+#tip{position:absolute;z-index:3;max-width:min(440px,92%);background:#05172a;border:1px solid rgba(143,211,255,.3);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#tip[hidden]{display:none}
+.tabs{display:flex;flex-wrap:wrap;align-items:center}
+.tabs button{border:0;background:none;padding:6px 8px;min-height:36px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--mute)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:rgba(143,211,255,.16);color:#fff;box-shadow:inset 0 -2px 0 var(--sky)}
+.subt{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);margin-top:4px;padding-top:4px}
+.subt span{font:12px "Hanken Grotesk",sans-serif;color:var(--mute);margin:0 6px 0 8px}
+#sel{flex:none;max-height:42%;overflow:auto;padding:9px 14px 10px;border-bottom:1px solid var(--line);font-size:13px;min-height:70px}
+.ph{flex:none}
+.hd{margin-bottom:4px;color:var(--mute)}
+.hd b{color:var(--ink);font-weight:600}
+.hd code,.facts td{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.facts{border-collapse:collapse;width:100%}
+.facts th{text-align:left;font-weight:500;color:var(--mute);padding:2px 10px 2px 0;vertical-align:top;white-space:nowrap;font-size:12.5px}
+.facts td{padding:2px 10px 2px 0;vertical-align:top}
+.facts td.src{color:#6f8cad;font-size:11.5px;width:30%;padding-right:0}
+@media(max-width:1100px){html,body{height:auto}body{display:block}main{display:flex;flex-direction:column}section[aria-label='Compile stack']{order:-2}section[aria-label='Compiled output']{order:-1}.code{max-height:440px;flex:none}#stage{flex:none}.facts td.src{white-space:normal}}
+</style>
+<main>
+<section class="pane" aria-label="Python source">
+<div class="ph"><h2>Source</h2><span>model.py</span></div>
+<div class="code" id="src"></div>
+</section>
+<section class="pane" aria-label="Compile stack">
+<div class="ph"><h2>Stack</h2><button id="tog" class="pill" aria-pressed="true">Close the kernel steps</button></div>
+<div id="stage"><svg id="sc" viewBox="0 0 650 900" preserveAspectRatio="xMidYMin meet" role="img" aria-label="Compile stack"></svg><div id="tip" hidden></div></div>
+</section>
+<section class="pane" aria-label="Compiled output">
+<div class="ph"><div class="tabs" role="tablist" aria-label="Level"></div></div>
+<div id="sel" aria-live="polite" aria-atomic="true"></div>
+<div class="code" id="out" role="tabpanel"></div>
+</section>
+</main>
+
+<script>
+{
+/* ================= geometry ================= */
+const S=46,KX=.9*S,KY=.3*S,LX=10.2,LY=1.6,TOP=32,T=6,X0=150+LY*KX;
+const P=(x,y,z,b)=>[X0+(x-z)*KX,b+(x+z)*KY-y*S];
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const sx=i=>0.4+i*0.62;
+const st={t:'gpu',open:true,sel:'2:s6',lvl:2};
+
+/* ================= sample capture: names, shapes, provenance ================= */
+const SHP=i=>i===0||i===15?[64,512]:i>=2&&i<=5?[64,1]:[64,2048];
+const f32=i=>`f32[${SHP(i).join(', ')}]`;
+const KiB=i=>(SHP(i)[0]*SHP(i)[1]*4/1024)+' KiB';
+const PYLINE={0:'12  def forward(self, x):',1:'13  h = self.fc1(x)',9:'14  h = self.norm(h)',14:'15  h = F.gelu(h)',15:'16  return self.fc2(h)'};
+const FXN={0:['l_x_','placeholder'],1:['h','torch._C._nn.linear'],9:['h_1','torch.nn.functional.layer_norm'],14:['h_2','torch._C._nn.gelu'],15:['linear_1','torch._C._nn.linear']};
+const ATN=[['arg0_1','placeholder'],['addmm','aten.addmm.default'],['getitem','getitem (var_mean[0])'],['getitem_1','getitem (var_mean[1])'],['add','aten.add.Tensor'],['rsqrt','aten.rsqrt.default'],['sub','aten.sub.Tensor'],['mul','aten.mul.Tensor'],['mul_1','aten.mul.Tensor'],['add_1','aten.add.Tensor'],['mul_2','aten.mul.Tensor'],['mul_3','aten.mul.Tensor'],['erf','aten.erf.default'],['add_2','aten.add.Tensor'],['mul_4','aten.mul.Tensor'],['addmm_1','aten.addmm.default']];
+const FROMFX=i=>[0,1,14,15].includes(i)||i===9?FXN[i][0]:FXN[i<=8?9:14][0];
+const IND={0:['kept','arg0_1','graph input'],1:['kept','buf0','op0 (extern_kernels.addmm)'],2:['removed','buf2','op1_op2_op3'],3:['removed','buf1','op1_op2_op3'],14:['kept','buf3','op1_op2_op3'],15:['kept','buf4','op4 (extern_kernels.addmm)']};
+const TRL={1:'tmp0 = tl.load(in_ptr0 + …)',2:'tmp5 · tmp6 · tmp7 · tmp8 · tmp9',3:'tmp1 · tmp2 · tmp4',4:'tmp11 = tmp9 + tmp10',5:'tmp12 = libdevice.rsqrt(tmp11)',6:'tmp5 = tmp0 - tmp4 (shared with getitem)',7:'tmp13 = tmp5 * tmp12',8:'tmp21 = tl.load(in_ptr1 + …) · tmp22',9:'tmp23 = tl.load(in_ptr2 + …) · tmp24',10:'tmp26 = tmp24 * tmp25',11:'tmp28 = tmp24 * tmp27',12:'tmp29 = libdevice.erf(tmp28)',13:'tmp31 = tmp29 + tmp30',14:'tmp32 · tl.store(out_ptr0 + …)'};
+const TTV={1:1,2:5,3:4,4:1,5:1,6:1,7:1,8:2,9:2,10:1,11:1,12:1,13:1,14:2};
+const NI={llir:{1:6,2:53,3:39,4:1,5:1,6:8,7:8,8:8,9:8,10:8,11:8,12:96,13:8,14:12},
+          ptx:{1:4,2:46,3:29,4:1,5:1,6:8,7:8,8:2,9:8,10:8,11:8,12:111,13:8,14:10},
+          sass:{1:4,2:41,3:27,4:1,5:1,6:8,7:8,8:1,9:8,10:8,11:8,12:104,13:8,14:12}};
+const MIX={ptx:{1:'ld.global.v4.f32 ×2, mad.wide ×2',2:'sub ×8, fma ×7, shfl.sync ×5, add ×13, st/ld.shared ×4, bar.sync ×2, …',3:'add ×12, shfl.sync ×5, st/ld.shared ×4, bar.sync ×2, mul ×1, …',4:'add ×1',5:'rsqrt.approx.ftz ×1',6:'sub ×8 (the same instructions as getitem)',7:'mul ×8',8:'ld.global.v4.f32 ×2',9:'ld.global.v4.f32 ×2, fma.rn ×8',10:'mul ×8',11:'mul ×8',12:'fma.rn ×88, mul ×8, abs ×8, ex2 ×8',13:'add ×8',14:'mul ×8, st.global.v4.f32 ×2'},
+          sass:{1:'LDG.E.128 ×2, IMAD.WIDE ×2',2:'FADD ×16, FFMA ×7, SHFL.BFLY ×5, STS/LDS ×4, BAR.SYNC ×2, …',3:'FADD ×20, SHFL.BFLY ×5, STS/LDS ×4, BAR.SYNC ×2, …',4:'FADD ×1',5:'MUFU.RSQ ×1, FMUL ×1',6:'FADD ×8 (the same instructions as getitem)',7:'FMUL ×8',8:'LDG.E.128 ×2',9:'LDG.E.128 ×2, FFMA ×8',10:'FMUL ×8',11:'FMUL ×8',12:'FFMA ×80, FMUL ×8, MUFU.EX2 ×8, FSETP ×8',13:'FADD ×8',14:'FMUL ×8, STG.E.128 ×2'}};
+/* CUDA path: columns are lines of your ln_gelu.cu */
+const CUL=[['c1',19,'float4 a = src[0], c = src[1];',2,2,'ld.global.nc.v4.f32 ×2'],['c2',22,'for (…) s += v[i];',7,7,'add ×7'],['c3','4–9','block_sum(…), inlined ×2',29,27,'shfl.sync ×10, add ×12, st/ld.shared ×4, bar.sync ×4'],['c4',23,'const float mean = block_sum(s) / 2048.f;',1,1,'mul ×1'],['c5',25,'d[i] = v[i] - mean; q += d[i] * d[i];',23,24,'sub ×8, fma ×8, mul ×8'],['c6',26,'const float rstd = rsqrtf(…);',3,3,'mul ×1, add ×1, rsqrt.approx ×1'],['c7',29,'float n = d[i] * rstd;',8,8,'mul ×8'],['c8',30,'float y = n * w[c0 + i] + b[c0 + i];',12,12,'ld.global.nc ×4, fma.rn ×8'],['c9',31,'g[i] = 0.5f * y * (1.f + erff(y * 0.70710678f));',118,108,'fma.rn ×88, mul ×16, ex2 ×8, …'],['c10','34–35','dst[0] = …; dst[1] = …;',2,2,'st.global.v4.f32 ×2']];
+const CUPOS=k=>sx(1)+k*(sx(14)-sx(1))/(CUL.length-1);
+
+/* ================= sample capture: code at each level ================= */
+const PY={gpu:`|import torch
+|import torch.nn as nn
+|import torch.nn.functional as F
+|
+|class MLPBlock(nn.Module):
+|    def __init__(self, d=512, hidden=2048):
+|        super().__init__()
+|        self.fc1 = nn.Linear(d, hidden)
+|        self.norm = nn.LayerNorm(hidden)
+|        self.fc2 = nn.Linear(hidden, d)
+|
+s0|    def forward(self, x):
+s1|        h = self.fc1(x)
+s9|        h = self.norm(h)
+s14|        h = F.gelu(h)
+s15|        return self.fc2(h)
+|
+|model = torch.compile(MLPBlock().cuda())
+|y = model(torch.randn(64, 512, device="cuda"))`,
+cuda:`|import torch
+|import torch.nn as nn
+|from torch.utils.cpp_extension import load_inline
+|
+|ext = load_inline("ln_gelu", cpp_sources=CPP, cuda_sources=open("ln_gelu.cu").read(),
+|                  functions=["ln_gelu"])
+|
+|@torch.library.custom_op("mylib::ln_gelu", mutates_args=())
+|def ln_gelu(h: torch.Tensor, w: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+|    return ext.ln_gelu(h, w, b)
+|
+|@ln_gelu.register_fake
+|def _(h, w, b):
+|    return torch.empty_like(h)
+|
+|class MLPBlock(nn.Module):
+|    def __init__(self, d=512, hidden=2048):
+|        super().__init__()
+|        self.fc1 = nn.Linear(d, hidden)
+|        self.norm = nn.LayerNorm(hidden)
+|        self.fc2 = nn.Linear(hidden, d)
+|
+s0|    def forward(self, x):
+s1|        h = self.fc1(x)
+s14|        h = ln_gelu(h, self.norm.weight, self.norm.bias)
+s15|        return self.fc2(h)
+|
+|model = torch.compile(MLPBlock().cuda())
+|y = model(torch.randn(64, 512, device="cuda"))`};
+const FXHEAD=L=>`|class GraphModule(torch.nn.Module):
+s0|    def forward(self, L_x_: "f32[64, 512][512, 1]cuda:0", L_self_modules_fc1_parameters_weight_: "f32[2048, 512][512, 1]cuda:0", L_self_modules_fc1_parameters_bias_: "f32[2048][1]cuda:0", L_self_modules_norm_parameters_weight_: "f32[2048][1]cuda:0", L_self_modules_norm_parameters_bias_: "f32[2048][1]cuda:0", L_self_modules_fc2_parameters_weight_: "f32[512, 2048][2048, 1]cuda:0", L_self_modules_fc2_parameters_bias_: "f32[512][1]cuda:0"):
+s0|        l_x_ = L_x_
+~|6
+|
+|         # File: model.py:${L} in forward, code: h = self.fc1(x)
+s1|        h: "f32[64, 2048][2048, 1]cuda:0" = torch._C._nn.linear(l_x_, l_self_modules_fc1_parameters_weight_, l_self_modules_fc1_parameters_bias_);  l_x_ = l_self_modules_fc1_parameters_weight_ = l_self_modules_fc1_parameters_bias_ = None
+|        `;
+const FX={gpu:FXHEAD(13)+`
+|         # File: model.py:14 in forward, code: h = self.norm(h)
+s9|        h_1: "f32[64, 2048][2048, 1]cuda:0" = torch.nn.functional.layer_norm(h, (2048,), l_self_modules_norm_parameters_weight_, l_self_modules_norm_parameters_bias_, 1e-05);  h = l_self_modules_norm_parameters_weight_ = l_self_modules_norm_parameters_bias_ = None
+|
+|         # File: model.py:15 in forward, code: h = F.gelu(h)
+s14|        h_2: "f32[64, 2048][2048, 1]cuda:0" = torch._C._nn.gelu(h_1);  h_1 = None
+|
+|         # File: model.py:16 in forward, code: return self.fc2(h)
+s15|        linear_1: "f32[64, 512][512, 1]cuda:0" = torch._C._nn.linear(h_2, l_self_modules_fc2_parameters_weight_, l_self_modules_fc2_parameters_bias_);  h_2 = l_self_modules_fc2_parameters_weight_ = l_self_modules_fc2_parameters_bias_ = None
+|        return (linear_1,)`,
+cuda:FXHEAD(24)+`
+|         # File: model.py:25 in forward, code: h = ln_gelu(h, self.norm.weight, self.norm.bias)
+s14|        h_1: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.mylib.ln_gelu.default(h, l_self_modules_norm_parameters_weight_, l_self_modules_norm_parameters_bias_);  h = l_self_modules_norm_parameters_weight_ = l_self_modules_norm_parameters_bias_ = None
+|
+|         # File: model.py:26 in forward, code: return self.fc2(h)
+s15|        linear_1: "f32[64, 512][512, 1]cuda:0" = torch._C._nn.linear(h_1, l_self_modules_fc2_parameters_weight_, l_self_modules_fc2_parameters_bias_);  h_1 = l_self_modules_fc2_parameters_weight_ = l_self_modules_fc2_parameters_bias_ = None
+|        return (linear_1,)`};
+const ATHEAD=L=>`|class <lambda>(torch.nn.Module):
+s0|    def forward(self, arg0_1: "f32[64, 512][512, 1]cuda:0", arg1_1: "f32[2048, 512][512, 1]cuda:0", arg2_1: "f32[2048][1]cuda:0", arg3_1: "f32[2048][1]cuda:0", arg4_1: "f32[2048][1]cuda:0", arg5_1: "f32[512, 2048][2048, 1]cuda:0", arg6_1: "f32[512][1]cuda:0"):
+|         # File: model.py:${L} in forward, code: h = self.fc1(x)
+s1|        permute: "f32[512, 2048][1, 512]cuda:0" = torch.ops.aten.permute.default(arg1_1, [1, 0]);  arg1_1 = None
+s1|        addmm: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.addmm.default(arg2_1, arg0_1, permute);  arg2_1 = arg0_1 = permute = None
+|        `;
+const ATTAIL=n=>`
+|         # File: model.py:${n} in forward, code: return self.fc2(h)
+s15|        permute_1: "f32[2048, 512][1, 2048]cuda:0" = torch.ops.aten.permute.default(arg5_1, [1, 0]);  arg5_1 = None
+s15|        addmm_1: "f32[64, 512][512, 1]cuda:0" = torch.ops.aten.addmm.default(arg6_1, X, permute_1);  arg6_1 = X = permute_1 = None
+|        return (addmm_1,)`;
+const AT={gpu:ATHEAD(13)+`
+|         # File: model.py:14 in forward, code: h = self.norm(h)
+s2,s3|        var_mean = torch.ops.aten.var_mean.correction(addmm, [1], correction = 0, keepdim = True)
+s2|        getitem: "f32[64, 1][1, 1]cuda:0" = var_mean[0]
+s3|        getitem_1: "f32[64, 1][1, 1]cuda:0" = var_mean[1];  var_mean = None
+s4|        add: "f32[64, 1][1, 1]cuda:0" = torch.ops.aten.add.Tensor(getitem, 1e-05);  getitem = None
+s5|        rsqrt: "f32[64, 1][1, 1]cuda:0" = torch.ops.aten.rsqrt.default(add);  add = None
+s6|        sub: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.sub.Tensor(addmm, getitem_1);  addmm = getitem_1 = None
+s7|        mul: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.mul.Tensor(sub, rsqrt);  sub = rsqrt = None
+s8|        mul_1: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.mul.Tensor(mul, arg3_1);  mul = arg3_1 = None
+s9|        add_1: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.add.Tensor(mul_1, arg4_1);  mul_1 = arg4_1 = None
+|
+|         # File: model.py:15 in forward, code: h = F.gelu(h)
+s10|        mul_2: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.mul.Tensor(add_1, 0.5)
+s11|        mul_3: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.mul.Tensor(add_1, 0.7071067811865476);  add_1 = None
+s12|        erf: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.erf.default(mul_3);  mul_3 = None
+s13|        add_2: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.add.Tensor(erf, 1);  erf = None
+s14|        mul_4: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.aten.mul.Tensor(mul_2, add_2);  mul_2 = add_2 = None
+|        `+ATTAIL(16).replace(/\bX\b/g,'mul_4'),
+cuda:ATHEAD(24)+`
+|         # File: model.py:25 in forward, code: h = ln_gelu(h, self.norm.weight, self.norm.bias)
+s14|        ln_gelu: "f32[64, 2048][2048, 1]cuda:0" = torch.ops.mylib.ln_gelu.default(addmm, arg3_1, arg4_1);  addmm = arg3_1 = arg4_1 = None
+|        `+ATTAIL(26).replace(/\bX\b/g,'ln_gelu')};
+const INDC={gpu:`|op0: ExternKernelSchedulerNode(ExternKernelOut)
+k0,s1|op0.writes = [StarDep(name='buf0', mode=None)]
+k0,s0|op0.met_dependencies = [StarDep(name='arg0_1', mode=None), StarDep(name='arg1_1', mode=None), StarDep(name='arg2_1', mode=None)]
+k0|op0.outputs = [
+s1|    buf0: ExternKernelOut
+s1|    buf0.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])
+~|2
+k0|]
+k0|op0.node.kernel = extern_kernels.addmm
+|
+|
+k1|op1_op2_op3: FusedSchedulerNode(SchedulerNode,SchedulerNode,SchedulerNode)
+k1,s3,s2,s14|op1_op2_op3.writes = [MemoryDep('buf1', c0, {c0: 64}), MemoryDep('buf2', c0, {c0: 64}), MemoryDep('buf3', c0, {c0: 131072})]
+k1|op1_op2_op3.met_dependencies = [MemoryDep('arg3_1', c1, {c0: 64, c1: 2048}), MemoryDep('arg4_1', c1, {c0: 64, c1: 2048})]
+k1|op1_op2_op3.outputs = [
+s3|    buf1: ComputedBuffer
+s3|    buf1.layout = FixedLayout('cuda:0', torch.float32, size=[64, 1], stride=[1, 64])
+s2|    buf2: ComputedBuffer
+s2|    buf2.layout = FixedLayout('cuda:0', torch.float32, size=[64, 1], stride=[1, 64])
+s14|    buf3: ComputedBuffer
+s14|    buf3.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])
+~|6
+k1|]
+~|31
+k1|class op3_loop_body:
+k1|    var_ranges = {p0: 64, p1: 2048}
+k1|    index0 = 2048*p0 + p1
+k1|    index1 = p0
+k1|    index2 = p1
+k1|    def body(self, ops):
+s1|        get_index = self.get_index('index0')
+s1|        load = ops.load('buf0', get_index)
+s3|        get_index_1 = self.get_index('index1')
+s3|        load_1 = ops.load('buf1', get_index_1)
+s6|        sub = ops.sub(load, load_1)
+s2|        load_2 = ops.load('buf2', get_index_1)
+s2|        constant = ops.constant(2048.0, torch.float32)
+s2|        truediv = ops.truediv(load_2, constant)
+s4|        constant_1 = ops.constant(1e-05, torch.float32)
+s4|        add = ops.add(truediv, constant_1)
+s5|        rsqrt = ops.rsqrt(add)
+s7|        mul = ops.mul(sub, rsqrt)
+s8|        get_index_2 = self.get_index('index2')
+s8|        load_3 = ops.load('arg3_1', get_index_2)
+s8|        mul_1 = ops.mul(mul, load_3)
+s9|        load_4 = ops.load('arg4_1', get_index_2)
+s9|        add_1 = ops.add(mul_1, load_4)
+s10|        constant_2 = ops.constant(0.5, torch.float32)
+s10|        mul_2 = ops.mul(add_1, constant_2)
+s11|        constant_3 = ops.constant(0.7071067811865476, torch.float32)
+s11|        mul_3 = ops.mul(add_1, constant_3)
+s12|        erf = ops.erf(mul_3)
+s13|        constant_4 = ops.constant(1.0, torch.float32)
+s13|        add_2 = ops.add(erf, constant_4)
+s14|        mul_4 = ops.mul(mul_2, add_2)
+s14|        get_index_3 = self.get_index('index0')
+s14|        store = ops.store('buf3', get_index_3, mul_4, None)
+k1|        return store
+|
+|
+k2|op4: ExternKernelSchedulerNode(ExternKernelOut)
+k2,s15|op4.writes = [StarDep(name='buf4', mode=None)]
+k2,s14|op4.met_dependencies = [StarDep(name='arg5_1', mode=None), StarDep(name='arg6_1', mode=None), StarDep(name='buf3', mode=None)]
+k2|op4.outputs = [
+s15|    buf4: ExternKernelOut
+s15|    buf4.layout = FixedLayout('cuda:0', torch.float32, size=[64, 512], stride=[512, 1])
+~|2
+k2|]
+k2|op4.node.kernel = extern_kernels.addmm`,
+cuda:`|op0: ExternKernelSchedulerNode(ExternKernelOut)
+k0,s1|op0.writes = [StarDep(name='buf0', mode=None)]
+k0,s0|op0.met_dependencies = [StarDep(name='arg0_1', mode=None), StarDep(name='arg1_1', mode=None), StarDep(name='arg2_1', mode=None)]
+k0|op0.outputs = [
+s1|    buf0: ExternKernelOut
+s1|    buf0.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])
+~|2
+k0|]
+k0|op0.node.kernel = extern_kernels.addmm
+|
+|
+k1|op1: ExternKernelSchedulerNode(FallbackKernel)
+k1,s14|op1.writes = [StarDep(name='buf1', mode=None)]
+k1,s1|op1.met_dependencies = [StarDep(name='arg3_1', mode=None), StarDep(name='arg4_1', mode=None), StarDep(name='buf0', mode=None)]
+k1|op1.outputs = [
+s14|    buf1: FallbackKernel
+s14|    buf1.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])
+~|2
+k1|]
+k1|op1.node.kernel = torch.ops.mylib.ln_gelu.default
+|
+|
+k2|op2: ExternKernelSchedulerNode(ExternKernelOut)
+k2,s15|op2.writes = [StarDep(name='buf2', mode=None)]
+k2,s14|op2.met_dependencies = [StarDep(name='arg5_1', mode=None), StarDep(name='arg6_1', mode=None), StarDep(name='buf1', mode=None)]
+k2|op2.outputs = [
+s15|    buf2: ExternKernelOut
+s15|    buf2.layout = FixedLayout('cuda:0', torch.float32, size=[64, 512], stride=[512, 1])
+~|2
+k2|]
+k2|op2.node.kernel = extern_kernels.addmm`};
+const CALLHEAD=`|def call(args):
+s0|    arg0_1, arg1_1, arg2_1, arg3_1, arg4_1, arg5_1, arg6_1 = args
+|    args.clear()
+~|7
+|    with torch.cuda._DeviceGuard(0):
+|        torch.cuda.set_device(0)
+s1|        buf0 = empty_strided_cuda((64, 2048), (2048, 1), torch.float32)
+|        # Topologically Sorted Source Nodes: [h], Original ATen: [aten.addmm]
+k0,s1|        extern_kernels.addmm(arg2_1, arg0_1, reinterpret_tensor(arg1_1, (512, 2048), (1, 512), 0), alpha=1, beta=1, out=buf0)
+|        del arg0_1
+|        del arg1_1
+|        del arg2_1`;
+const KER={gpu:`=|/tmp/torchinductor_user/cp/cpz4kx.py
+~|8
+k1|@triton_heuristics.persistent_reduction(
+k1|    size_hints={'x': 64, 'r0_': 2048},
+k1|    reduction_hint=ReductionHint.INNER,
+k1|    filename=__file__,
+k1|    triton_meta={'signature': {'in_ptr0': '*fp32', 'in_ptr1': '*fp32', 'in_ptr2': '*fp32', 'out_ptr0': '*fp32', 'xnumel': 'i32', 'r0_numel': 'i32'}, 'device': DeviceProperties(type='cuda', index=0, multi_processor_count=40, cc=75, major=7, regs_per_multiprocessor=65536, max_threads_per_multi_processor=1024, warp_size=32), 'constants': {}, 'configs': [...]},
+k1|    inductor_meta={'grid_type': 'Grid1D', 'kernel_name': 'triton_per_fused_gelu_native_layer_norm_0', 'mutated_arg_names': [], 'no_x_dim': True, 'num_load': 3, 'num_reduction': 2, ...}
+k1|)
+k1|@triton.jit
+k1|def triton_per_fused_gelu_native_layer_norm_0(in_ptr0, in_ptr1, in_ptr2, out_ptr0, xnumel, r0_numel, XBLOCK : tl.constexpr):
+k1|    xnumel = 64
+k1|    r0_numel = 2048
+k1|    R0_BLOCK: tl.constexpr = 2048
+k1|    xoffset = tl.program_id(0) * XBLOCK
+k1|    xindex = tl.full([1], xoffset, tl.int32)
+k1|    xmask = tl.full([R0_BLOCK], True, tl.int1)
+k1|    r0_index = tl.arange(0, R0_BLOCK)[:]
+k1|    r0_1 = r0_index
+k1|    x0 = xindex
+k1,s1|    tmp0 = tl.load(in_ptr0 + (r0_1 + 2048*x0), None)
+k1,s8|    tmp21 = tl.load(in_ptr1 + (r0_1), None, eviction_policy='evict_last')
+k1,s9|    tmp23 = tl.load(in_ptr2 + (r0_1), None, eviction_policy='evict_last')
+k1,s3|    tmp1 = tl.broadcast_to(tmp0, [R0_BLOCK])
+k1,s3|    tmp2 = triton_helpers.promote_to_tensor(tl.sum(tmp1, 0))
+k1,s3|    tmp3 = tl.full([1], 2048, tl.int32)
+k1,s3|    tmp4 = tmp2 / tmp3.to(tl.float32)
+k1,s2,s6|    tmp5 = tmp0 - tmp4
+k1,s2|    tmp6 = tmp5 * tmp5
+k1,s2|    tmp7 = tl.broadcast_to(tmp6, [R0_BLOCK])
+k1,s2|    tmp8 = triton_helpers.promote_to_tensor(tl.sum(tmp7, 0))
+k1,s2|    tmp9 = tmp8 / 2048.0
+k1,s4|    tmp10 = 1e-05
+k1,s4|    tmp11 = tmp9 + tmp10
+k1,s5|    tmp12 = libdevice.rsqrt(tmp11)
+k1,s7|    tmp13 = tmp5 * tmp12
+k1,s8|    tmp22 = tmp13 * tmp21
+k1,s9|    tmp24 = tmp22 + tmp23
+k1,s10|    tmp25 = 0.5
+k1,s10|    tmp26 = tmp24 * tmp25
+k1,s11|    tmp27 = 0.7071067811865476
+k1,s11|    tmp28 = tmp24 * tmp27
+k1,s12|    tmp29 = libdevice.erf(tmp28)
+k1,s13|    tmp30 = 1.0
+k1,s13|    tmp31 = tmp29 + tmp30
+k1,s14|    tmp32 = tmp26 * tmp31
+k1,s14|    tl.store(out_ptr0 + (r0_1 + 2048*x0), tmp32, None)
+=|output_code.py
+~|58
+`+CALLHEAD+`
+s14|        buf3 = empty_strided_cuda((64, 2048), (2048, 1), torch.float32)
+|        # Topologically Sorted Source Nodes: [h_1, h_2], Original ATen: [aten.native_layer_norm, aten.gelu]
+|        stream0 = get_raw_stream(0)
+k1,s14|        triton_per_fused_gelu_native_layer_norm_0.run(buf0, arg3_1, arg4_1, buf3, 64, 2048, stream=stream0)
+|        del arg3_1
+|        del arg4_1
+s15|        buf4 = empty_strided_cuda((64, 512), (512, 1), torch.float32)
+|        # Topologically Sorted Source Nodes: [linear_1], Original ATen: [aten.addmm]
+k2,s15|        extern_kernels.addmm(arg6_1, buf3, reinterpret_tensor(arg5_1, (2048, 512), (1, 2048), 0), alpha=1, beta=1, out=buf4)
+|        del arg5_1
+|        del arg6_1
+|        del buf0
+|        del buf3
+s15|    return (buf4, )`,
+cuda:`=|ln_gelu.cu
+|#include <torch/extension.h>
+|
+k1|__device__ float block_sum(float x) {
+k1|    for (int o = 16; o > 0; o >>= 1) x += __shfl_xor_sync(0xffffffff, x, o);
+k1|    __shared__ float part[8];
+k1|    if ((threadIdx.x & 31) == 0) part[threadIdx.x >> 5] = x;
+k1|    __syncthreads();
+k1|    x = 0.f;
+k1|    for (int i = 0; i < 8; ++i) x += part[i];
+k1|    __syncthreads();
+k1|    return x;
+k1|}
+|
+k1|__global__ void ln_gelu_kernel(const float* __restrict__ h, const float* __restrict__ w,
+k1|                               const float* __restrict__ b, float* __restrict__ out) {
+k1|    const int row = blockIdx.x;
+k1|    const int c0 = threadIdx.x * 8;
+k1,s1|    const float4* src = reinterpret_cast<const float4*>(h + row * 2048 + c0);
+k1,s1|    float4 a = src[0], c = src[1];
+k1|    float v[8] = {a.x, a.y, a.z, a.w, c.x, c.y, c.z, c.w};
+k1|    float s = 0.f;
+k1|    for (int i = 0; i < 8; ++i) s += v[i];
+k1|    const float mean = block_sum(s) / 2048.f;
+k1|    float d[8], q = 0.f;
+k1|    for (int i = 0; i < 8; ++i) { d[i] = v[i] - mean; q += d[i] * d[i]; }
+k1|    const float rstd = rsqrtf(block_sum(q) / 2048.f + 1e-5f);
+k1|    float g[8];
+k1|    for (int i = 0; i < 8; ++i) {
+k1|        float n = d[i] * rstd;
+k1|        float y = n * w[c0 + i] + b[c0 + i];
+k1|        g[i] = 0.5f * y * (1.f + erff(y * 0.70710678f));
+k1|    }
+k1,s14|    float4* dst = reinterpret_cast<float4*>(out + row * 2048 + c0);
+k1,s14|    dst[0] = make_float4(g[0], g[1], g[2], g[3]);
+k1,s14|    dst[1] = make_float4(g[4], g[5], g[6], g[7]);
+k1|}
+|
+|torch::Tensor ln_gelu(torch::Tensor h, torch::Tensor w, torch::Tensor b) {
+|    auto out = torch::empty_like(h);
+k1,s14|    ln_gelu_kernel<<<h.size(0), 256>>>(h.data_ptr<float>(), w.data_ptr<float>(),
+k1,s14|                                      b.data_ptr<float>(), out.data_ptr<float>());
+|    return out;
+|}
+|
+=|output_code.py
+~|58
+`+CALLHEAD+`
+|        # Topologically Sorted Source Nodes: [h_1], Original ATen: [mylib.ln_gelu]
+k1,s14|        buf1 = torch.ops.mylib.ln_gelu.default(buf0, arg3_1, arg4_1)
+|        del arg3_1
+|        del arg4_1
+s15|        buf2 = empty_strided_cuda((64, 512), (512, 1), torch.float32)
+|        # Topologically Sorted Source Nodes: [linear_1], Original ATen: [aten.addmm]
+k2,s15|        extern_kernels.addmm(arg6_1, buf1, reinterpret_tensor(arg5_1, (2048, 512), (1, 2048), 0), alpha=1, beta=1, out=buf2)
+|        del arg5_1
+|        del arg6_1
+|        del buf0
+|        del buf1
+s15|    return (buf2, )`};
+
+const TTIR=`|#loc = loc("/tmp/torchinductor_user/cp/cpz4kx.py":17:0)
+|module {
+|  tt.func public @triton_per_fused_gelu_native_layer_norm_0(%arg0: !tt.ptr<f32> {tt.divisibility = 16 : i32} loc("/tmp/torchinductor_user/cp/cpz4kx.py":17:0), %arg1: !tt.ptr<f32> {tt.divisibility = 16 : i32} loc(...), %arg2: !tt.ptr<f32> {tt.divisibility = 16 : i32} loc(...), %arg3: !tt.ptr<f32> {tt.divisibility = 16 : i32} loc(...), %arg4: i32 loc(...), %arg5: i32 loc(...)) attributes {noinline = false} {
+~|12
+s1|    %8 = tt.load %7 : tensor<2048x!tt.ptr<f32>> loc(#loc10)
+s8|    %11 = tt.load %10 evictionPolicy = evict_last : tensor<2048x!tt.ptr<f32>> loc(#loc11)
+s9|    %14 = tt.load %13 evictionPolicy = evict_last : tensor<2048x!tt.ptr<f32>> loc(#loc12)
+s3|    %15 = "tt.reduce"(%8) <{axis = 0 : i32}> ({
+s3|    ^bb0(%arg6: f32 loc(...), %arg7: f32 loc(...)):
+s3|      %40 = arith.addf %arg6, %arg7 : f32 loc(#loc41)
+s3|      tt.reduce.return %40 : f32 loc(#loc40)
+s3|    }) : (tensor<2048xf32>) -> f32 loc(#loc40)
+s3|    %16 = arith.divf %15, %cst_1 : f32 loc(#loc15)
+s2,s6|    %17 = tt.splat %16 : f32 -> tensor<2048xf32> loc(#loc16)
+s2,s6|    %18 = arith.subf %8, %17 : tensor<2048xf32> loc(#loc16)
+s2|    %19 = arith.mulf %18, %18 : tensor<2048xf32> loc(#loc17)
+s2|    %20 = "tt.reduce"(%19) <{axis = 0 : i32}> ({...}) : (tensor<2048xf32>) -> f32 loc(#loc42)
+s2|    %21 = arith.divf %20, %cst_1 : f32 loc(#loc19)
+s4|    %22 = arith.addf %21, %cst_0 : f32 loc(#loc21)
+s5|    %23 = tt.extern_elementwise %22 {libname = "", libpath = "", pure = true, symbol = "__nv_rsqrtf"} : (f32) -> f32 loc(#loc22)
+s7|    %24 = tt.splat %23 : f32 -> tensor<2048xf32> loc(#loc23)
+s7|    %25 = arith.mulf %18, %24 : tensor<2048xf32> loc(#loc23)
+s8|    %26 = arith.mulf %25, %11 : tensor<2048xf32> loc(#loc24)
+s9|    %27 = arith.addf %26, %14 : tensor<2048xf32> loc(#loc25)
+s10|    %28 = arith.mulf %27, %cst : tensor<2048xf32> loc(#loc27)
+s11|    %29 = arith.mulf %27, %cst_2 : tensor<2048xf32> loc(#loc29)
+s12|    %30 = tt.extern_elementwise %29 {libname = "", libpath = "", pure = true, symbol = "__nv_erff"} : (tensor<2048xf32>) -> tensor<2048xf32> loc(#loc30)
+s13|    %31 = arith.addf %30, %cst_3 : tensor<2048xf32> loc(#loc32)
+s14|    %32 = arith.mulf %28, %31 : tensor<2048xf32> loc(#loc33)
+s14|    tt.store %34, %32 : tensor<2048x!tt.ptr<f32>> loc(#loc34)
+|    tt.return loc(#loc35)
+|  } loc(#loc)
+|} loc(#loc)
+~|9
+s1|#loc10 = loc("/tmp/torchinductor_user/cp/cpz4kx.py":27:30)
+s2,s6|#loc16 = loc("/tmp/torchinductor_user/cp/cpz4kx.py":34:18)
+~|24`;
+const TTGIR=`|#blocked = #ttg.blocked<{sizePerThread = [8], threadsPerWarp = [32], warpsPerCTA = [8], order = [0]}>
+|#loc = loc("/tmp/torchinductor_user/cp/cpz4kx.py":17:0)
+|module attributes {"ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 8 : i32, ttg.target = "cuda:75", "ttg.threads-per-warp" = 32 : i32} {
+|  tt.func public @triton_per_fused_gelu_native_layer_norm_0(...) attributes {noinline = false} {
+~|12
+s1|    %8 = tt.load %7 : tensor<2048x!tt.ptr<f32>, #blocked> loc(#loc10)
+s8|    %11 = tt.load %10 evictionPolicy = evict_last : tensor<2048x!tt.ptr<f32>, #blocked> loc(#loc11)
+s9|    %14 = tt.load %13 evictionPolicy = evict_last : tensor<2048x!tt.ptr<f32>, #blocked> loc(#loc12)
+s3|    %15 = "tt.reduce"(%8) <{axis = 0 : i32}> ({...}) : (tensor<2048xf32, #blocked>) -> f32 loc(#loc40)
+s3|    %16 = arith.divf %15, %cst_1 : f32 loc(#loc15)
+s2,s6|    %17 = tt.splat %16 : f32 -> tensor<2048xf32, #blocked> loc(#loc16)
+s2,s6|    %18 = arith.subf %8, %17 : tensor<2048xf32, #blocked> loc(#loc16)
+s2|    %19 = arith.mulf %18, %18 : tensor<2048xf32, #blocked> loc(#loc17)
+s2|    %20 = "tt.reduce"(%19) <{axis = 0 : i32}> ({...}) : (tensor<2048xf32, #blocked>) -> f32 loc(#loc42)
+s2|    %21 = arith.divf %20, %cst_1 : f32 loc(#loc19)
+s4|    %22 = arith.addf %21, %cst_0 : f32 loc(#loc21)
+s5|    %23 = tt.extern_elementwise %22 {... symbol = "__nv_rsqrtf"} : (f32) -> f32 loc(#loc22)
+s7|    %25 = arith.mulf %18, %24 : tensor<2048xf32, #blocked> loc(#loc23)
+s8|    %26 = arith.mulf %25, %11 : tensor<2048xf32, #blocked> loc(#loc24)
+s9|    %27 = arith.addf %26, %14 : tensor<2048xf32, #blocked> loc(#loc25)
+s10|    %28 = arith.mulf %27, %cst : tensor<2048xf32, #blocked> loc(#loc27)
+s11|    %29 = arith.mulf %27, %cst_2 : tensor<2048xf32, #blocked> loc(#loc29)
+s12|    %30 = tt.extern_elementwise %29 {... symbol = "__nv_erff"} : (tensor<2048xf32, #blocked>) -> tensor<2048xf32, #blocked> loc(#loc30)
+s13|    %31 = arith.addf %30, %cst_3 : tensor<2048xf32, #blocked> loc(#loc32)
+s14|    %32 = arith.mulf %28, %31 : tensor<2048xf32, #blocked> loc(#loc33)
+s14|    tt.store %34, %32 : tensor<2048x!tt.ptr<f32>, #blocked> loc(#loc34)
+|    tt.return loc(#loc35)
+|  } loc(#loc)
+|} loc(#loc)
+~|33`;
+const LLIR=`|; ModuleID = 'LLVMDialectModule'
+|target datalayout = "e-i64:64-i128:128-v16:16-v32:32-n16:32:64"
+|define ptx_kernel void @triton_per_fused_gelu_native_layer_norm_0(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, ptr addrspace(1) %3, i32 %4, i32 %5) local_unnamed_addr !dbg !7 {
+~|9
+s1|  %13 = load <4 x float>, ptr addrspace(1) %12, align 16, !dbg !10
+s1|  %16 = load <4 x float>, ptr addrspace(1) %15, align 16, !dbg !10
+s1~|4
+~|2
+s3|  %29 = fadd float %21, %22, !dbg !41
+s3~|6
+s3|  %36 = tail call i32 @llvm.nvvm.shfl.sync.bfly.i32(i32 -1, i32 %35, i32 16, i32 31), !dbg !41
+s3~|30
+s3|  %71 = fmul float %70, 0x3F40000000000000, !dbg !15
+s2,s6|  %72 = fsub float %18, %71, !dbg !16
+s2,s6~|7
+s2|  %80 = fmul float %72, %72, !dbg !17
+s2~|44
+s4|  %125 = fadd float %124, 0x3EE4F8B580000000, !dbg !21
+s5|  %126 = tail call float @llvm.nvvm.rsqrt.approx.ftz.f(float %125), !dbg !22
+s7|  %127 = fmul float %72, %126, !dbg !23
+s7~|7
+s8|  %135 = fmul float %127, %47, !dbg !24
+s8~|7
+s9|  %143 = fadd float %135, %55, !dbg !25
+s9~|7
+s10|  %151 = fmul float %143, 5.000000e-01, !dbg !27
+s10~|7
+s11|  %159 = fmul float %143, 0x3FE6A09E60000000, !dbg !29
+s11~|7
+s12|  %167 = tail call float @__nv_erff(float %159), !dbg !30
+s12~|95
+s13|  %263 = fadd float %262, 1.000000e+00, !dbg !32
+s13~|7
+s14|  %271 = fmul float %151, %263, !dbg !33
+s14~|9
+s14|  store <4 x float> %281, ptr addrspace(1) %280, align 16, !dbg !34
+s14|  store <4 x float> %286, ptr addrspace(1) %285, align 16, !dbg !34
+|  ret void, !dbg !35
+|}
+~|48
+s2,s6|!16 = !DILocation(line: 34, column: 18, scope: !7)
+~|20`;
+const PTXT=`|.version 8.4
+|.target sm_75
+|.address_size 64
+|.visible .entry triton_per_fused_gelu_native_layer_norm_0(
+|	.param .u64 .ptr .global .align 1 triton_per_fused_gelu_native_layer_norm_0_param_0,
+~|5
+|)
+|.reqntid 256, 1, 1
+|{
+~|22
+s1|	.loc	1 27 30
+s1|	ld.global.v4.b32 { %r1, %r2, %r3, %r4 }, [ %rd1 + 0 ];
+s1|	ld.global.v4.b32 { %r5, %r6, %r7, %r8 }, [ %rd2 + 0 ];
+s1~|2
+~|34
+s3|	.loc	2 267 36
+s3|	shfl.sync.bfly.b32	%r33, %r32, 16, 31, -1;
+s3~|28
+s2,s6|	.loc	1 34 18
+s2,s6|	sub.f32 	%f25, %f1, %f24;
+s2,s6~|7
+s2|	.loc	1 35 18
+s2|	mul.f32 	%f33, %f25, %f25;
+s2~|37
+~|3
+s4|	.loc	1 40 18
+s4|	add.f32 	%f73, %f72, 0f3727C5AC;
+s5|	.loc	1 41 28
+s5|	rsqrt.approx.ftz.f32 	%f74, %f73;
+s7|	.loc	1 42 19
+s7|	mul.f32 	%f75, %f25, %f74;
+s7~|7
+s8|	.loc	1 28 35
+s8|	ld.global.L1::evict_last.v4.b32 { %r41, %r42, %r43, %r44 }, [ %rd3 + 0 ];
+s8|	ld.global.L1::evict_last.v4.b32 { %r45, %r46, %r47, %r48 }, [ %rd4 + 0 ];
+s9|	.loc	1 44 20
+s9|	fma.rn.f32 	%f83, %f75, %f41, %f49;
+s9~|7
+s10|	.loc	1 46 20
+s10|	mul.f32 	%f91, %f83, 0f3F000000;
+s10~|7
+s11|	.loc	1 48 20
+s11|	mul.f32 	%f99, %f83, 0f3F3504F3;
+s11~|7
+s12|	.loc	1 49 31
+s12|	abs.f32 	%f107, %f99;
+s12~|110
+s13|	.loc	1 51 20
+s13|	add.f32 	%f219, %f218, 0f3F800000;
+s13~|7
+s14|	.loc	1 52 20
+s14|	mul.f32 	%f227, %f91, %f219;
+s14~|7
+s14|	.loc	1 53 34
+s14|	st.global.v4.b32 [ %rd5 + 0 ], { %r81, %r82, %r83, %r84 };
+s14|	st.global.v4.b32 [ %rd6 + 0 ], { %r85, %r86, %r87, %r88 };
+|	ret;
+|}
+~|40`;
+const SASST=`|	code for sm_75
+|		Function : triton_per_fused_gelu_native_layer_norm_0
+|	.headerflags	@"EF_CUDA_TEXMODE_UNIFIED EF_CUDA_64BIT_ADDRESS EF_CUDA_SM75 EF_CUDA_VIRTUAL_SM(EF_CUDA_SM75)"
+|        /*0000*/                   MOV R1, c[0x0][0x28] ;
+~|10
+s1|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 27
+s1|        /*00b0*/                   LDG.E.128.SYS R4, [R2] ;
+s1|        /*00c0*/                   LDG.E.128.SYS R8, [R2+0x10] ;
+s1~|2
+~|28
+s3|	//## File "/tmp/.../triton/language/standard.py", line 267  inlined at "/tmp/torchinductor_user/cp/cpz4kx.py", line 31
+s3|        /*0290*/                   SHFL.BFLY PT, R13, R12, 0x10, 0x1f ;
+s3~|26
+s2,s6|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 34
+s2,s6|        /*0450*/                   FADD R4, R4, -R14 ;
+s2,s6~|7
+s2|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 35
+s2|        /*04d0*/                   FMUL R16, R4, R4 ;
+s2~|32
+s4|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 40
+s4|        /*06f0*/                   FADD R15, R15, 9.9999997473787516356e-06 ;
+s5|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 41
+s5|        /*0700*/                   MUFU.RSQ R15, R15 ;
+s7|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 42
+s7|        /*0720*/                   FMUL R4, R4, R15 ;
+s7~|7
+s8|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 28
+s8|        /*0010*/                   LDG.E.128.SYS R20, [R18] ;
+s9|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 44
+s9|        /*07a0*/                   FFMA R4, R4, R20, R24 ;
+s9~|7
+s10|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 46
+s10|        /*0820*/                   FMUL R28, R4, 0.5 ;
+s10~|7
+s11|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 48
+s11|        /*08a0*/                   FMUL R29, R4, 0.70710676908493041992 ;
+s11~|7
+s12|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 49
+s12|        /*0920*/                   FSETP.GE.AND P0, PT, |R29|, 0.875, PT ;
+s12~|103
+s13|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 51
+s13|        /*0f90*/                   FADD R31, R31, 1 ;
+s13~|7
+s14|	//## File "/tmp/torchinductor_user/cp/cpz4kx.py", line 52
+s14|        /*1010*/                   FMUL R4, R28, R31 ;
+s14~|9
+s14|        /*10b0*/                   STG.E.128.SYS [R2], R4 ;
+s14|        /*10c0*/                   STG.E.128.SYS [R2+0x10], R8 ;
+|        /*10d0*/                   EXIT ;
+~|6`;
+const CPTX=`|.version 8.4
+|.target sm_75
+|.address_size 64
+|.visible .entry _Z14ln_gelu_kernelPKfS0_S0_Pf(
+|	.param .u64 _Z14ln_gelu_kernelPKfS0_S0_Pf_param_0,
+~|3
+|)
+|{
+~|14
+c1|	.loc	1 19 0
+c1|	ld.global.nc.v4.f32 	{%f1, %f2, %f3, %f4}, [%rd8];
+c1|	ld.global.nc.v4.f32 	{%f5, %f6, %f7, %f8}, [%rd8+16];
+c2|	.loc	1 22 0
+c2|	add.f32 	%f9, %f1, %f2;
+c2~|6
+c3|	.loc	1 4 0, function_name $L__info_string0, inlined_at 1 23 0
+c3|	shfl.sync.bfly.b32	%r9|%p1, %r8, 16, 31, -1;
+c3~|28
+c4|	.loc	1 23 0
+c4|	mul.f32 	%f20, %f19, 0f3A000000;
+c5|	.loc	1 25 0
+c5|	sub.f32 	%f21, %f1, %f20;
+c5|	fma.rn.f32 	%f22, %f21, %f21, 0f00000000;
+c5~|21
+c6|	.loc	1 26 0
+c6|	rsqrt.approx.f32 	%f41, %f40;
+c6~|2
+c7|	.loc	1 29 0
+c7|	mul.f32 	%f42, %f21, %f41;
+c7~|7
+c8|	.loc	1 30 0
+c8|	ld.global.nc.f32 	%f50, [%rd12];
+c8|	fma.rn.f32 	%f51, %f42, %f50, %f52;
+c8~|10
+c9|	.loc	1 31 0
+c9|	mul.f32 	%f60, %f51, 0f3F3504F3;
+c9~|117
+c10|	.loc	1 34 0
+c10|	st.global.v4.f32 	[%rd20], {%f150, %f151, %f152, %f153};
+c10|	.loc	1 35 0
+c10|	st.global.v4.f32 	[%rd20+16], {%f154, %f155, %f156, %f157};
+|	ret;
+|}
+~|30`;
+const CSASS=`|	code for sm_75
+|		Function : _Z14ln_gelu_kernelPKfS0_S0_Pf
+|        /*0000*/                   MOV R1, c[0x0][0x28] ;
+~|12
+c1|	//## File "ln_gelu.cu", line 19
+c1|        /*00d0*/                   LDG.E.128.CONSTANT.SYS R4, [R2] ;
+c1|        /*00e0*/                   LDG.E.128.CONSTANT.SYS R8, [R2+0x10] ;
+c2|	//## File "ln_gelu.cu", line 22
+c2|        /*00f0*/                   FADD R12, R4, R5 ;
+c2~|6
+c3|	//## File "ln_gelu.cu", line 4 inlined at "ln_gelu.cu", line 23
+c3|        /*0180*/                   SHFL.BFLY PT, R13, R12, 0x10, 0x1f ;
+c3~|26
+c4|	//## File "ln_gelu.cu", line 23
+c4|        /*0370*/                   FMUL R14, R13, 0.00048828125 ;
+c5|	//## File "ln_gelu.cu", line 25
+c5|        /*0380*/                   FADD R4, R4, -R14 ;
+c5~|23
+c6|	//## File "ln_gelu.cu", line 26
+c6|        /*0520*/                   MUFU.RSQ R15, R15 ;
+c6~|2
+c7|	//## File "ln_gelu.cu", line 29
+c7|        /*0550*/                   FMUL R4, R4, R15 ;
+c7~|7
+c8|	//## File "ln_gelu.cu", line 30
+c8|        /*05d0*/                   FFMA R4, R4, R16, R17 ;
+c8~|11
+c9|	//## File "ln_gelu.cu", line 31
+c9|        /*0690*/                   FMUL R20, R4, 0.70710676908493041992 ;
+c9~|107
+c10|	//## File "ln_gelu.cu", line 34
+c10|        /*0d60*/                   STG.E.128.SYS [R2], R4 ;
+c10|	//## File "ln_gelu.cu", line 35
+c10|        /*0d70*/                   STG.E.128.SYS [R2+0x10], R8 ;
+|        /*0d80*/                   EXIT ;
+~|6`;
+
+/* ================= levels ================= */
+const PATH={
+ gpu:{main:[0,1,9,14,15],aten:[...Array(16).keys()],buf:{0:'arg0_1',1:'buf0',14:'buf3',15:'buf4'},counts:['5 values','5 nodes','16 tensors','4 in memory · 12 on chip','3 kernels']},
+ cuda:{main:[0,1,14,15],aten:[0,1,14,15],buf:{0:'arg0_1',1:'buf0',14:'buf1',15:'buf2'},counts:['4 values','4 nodes','4 tensors','4 in memory','3 kernels']}
+};
+const KERN={
+ k0:{span:[1,1],gen:0,own:0,ind:'op0',ker:'extern_kernels.addmm',facts:[['Kernel','extern_kernels.addmm → cuBLAS','output_code.py'],['Library kernel','unknown without a profiler run','—'],['Writes','buf0 · f32[64, 2048]','op0.writes']]},
+ k1:{span:[2,14],gen:{gpu:1,cuda:0},own:{gpu:0,cuda:1},ind:{gpu:'op1_op2_op3',cuda:'op1'},ker:{gpu:'triton_per_fused_gelu_native_layer_norm_0',cuda:'ln_gelu_kernel'},
+  facts:{gpu:[['Kernel','triton_per_fused_gelu_native_layer_norm_0','output_code.py'],['Fused from','aten.native_layer_norm, aten.gelu','Original ATen comment'],['Launch','grid (64, 1, 1) · 8 warps · 1 stage','compile metadata .json'],['Resources','40 registers/thread · 64 B shared','cuobjdump --dump-resource-usage'],['Writes','buf3 · f32[64, 2048]','op1_op2_op3.writes']],
+         cuda:[['Kernel','ln_gelu_kernel (ln_gelu.cu)','your source'],['Inductor sees','FallbackKernel: torch.ops.mylib.ln_gelu','op1'],['Launch','grid (64, 1, 1) · 256 threads','launch record (profiler)'],['Resources','32 registers/thread · 32 B shared','cuobjdump --dump-resource-usage'],['Writes','buf1 · f32[64, 2048]','op1.writes']]}},
+ k2:{span:[15,15],gen:0,own:0,ind:{gpu:'op4',cuda:'op2'},ker:'extern_kernels.addmm',facts:[['Kernel','extern_kernels.addmm → cuBLAS','output_code.py'],['Library kernel','unknown without a profiler run','—']]}
+};
+const v=x=>x&&typeof x==='object'&&!Array.isArray(x)&&('gpu' in x)?(st.t in x?x[st.t]:x.gpu):x;
+const INSIDE={
+ gpu:{open:[['TTIR','.ttir','tile',TTIR,'24 values'],['TTGIR','.ttgir','warp',TTGIR,'24 values · 1 layout'],['LLVM IR','.llir','ins:llir',LLIR,'278 instructions'],['PTX','.ptx','ins:ptx',PTXT,'264 instructions'],['SASS','cuobjdump -sass','ins:sass',SASST,'249 instructions']],
+      shut:[['SASS','cuobjdump -sass','ins:sass',SASST,'249 instructions','Machine code']]},
+ cuda:{open:[['PTX','nvcc -keep','cins:3',CPTX,'211 instructions'],['SASS','cuobjdump -sass','cins:4',CSASS,'199 instructions']],
+      shut:[['SASS','cuobjdump -sass','cins:4',CSASS,'199 instructions','Machine code']]}
+};
+function build(){
+ const t=st.t,cu=t==='cuda',PA=PATH[t],L=[];
+ const o=(key,kind,x)=>Object.assign({key,kind,par:[],facts:[]},x);
+ const atn=i=>cu&&i===14?['ln_gelu','mylib.ln_gelu.default']:ATN[i];
+ const fxn=i=>cu&&i===14?['h_1','torch.ops.mylib.ln_gelu.default']:FXN[i];
+ const pyl=i=>cu?{0:'23  def forward(self, x):',1:'24  h = self.fc1(x)',14:'25  h = ln_gelu(h, self.norm.weight, self.norm.bias)',15:'26  return self.fc2(h)'}[i]:PYLINE[i];
+ const kern=i=>i===1?'k0':i===15?'k2':i>=2&&i<=14?'k1':null;
+ L.push({name:'Python',src:'model.py',count:PA.counts[0],code:()=>PY[t],compact:1,order:PA.main,
+  objs:PA.main.map(i=>o('s'+i,'val',{slot:i,shape:SHP(i),title:i?fxn(i)[0]:'x',facts:[['Line','model.py:'+pyl(i),i?'FX node stack_trace':'graph input'],['Tensor',f32(i),'FX node meta["val"]']]}))});
+ L.push({name:'FX graph',src:'dynamo graph',count:PA.counts[1],code:()=>FX[t],tab:'FX graph',gap:80,compact:1,order:PA.main,
+  objs:PA.main.map(i=>o('s'+i,'val',{slot:i,shape:SHP(i),title:fxn(i)[0],par:['0:s'+i],facts:[['Node',fxn(i)[0]+' · '+fxn(i)[1],'Dynamo graph'],['Tensor',f32(i)+' · cuda:0','meta["val"]'],['Source','model.py:'+pyl(i).split(' ')[0],i?'stack_trace':'placeholder']]}))});
+ L.push({name:'ATen IR',src:'aot graph',count:PA.counts[2],code:()=>AT[t],tab:'ATen',gap:80,compact:cu?1:0,order:PA.aten,
+  objs:PA.aten.map(i=>o('s'+i,'val',{slot:i,shape:SHP(i),title:atn(i)[0],par:[PA.main.includes(i)?'1:s'+i:'1:s'+(i<=8?9:14)],facts:[['Node',atn(i)[0]+' · '+atn(i)[1],'AOT graph'],['Tensor',f32(i),'meta["val"]'],['Size',KiB(i),'computed'],['From FX',cu&&i===14?'h_1':FROMFX(i),'meta["from_node"]']]}))});
+ const kobj=(k,lvl)=>{const K=KERN[k];return o(k,'kernel',{span:K.span,gen:v(K.gen),own:v(K.own),title:lvl===3?v(K.ind):v(K.ker),par:cu&&k==='k1'?['2:s14']:[],facts:lvl===3?[['Scheduler node',v(K.ind),'ir_post_fusion.txt'],['Kernel',v(K.ker),'provenance']]:v(K.facts)})};
+ L.push({name:'Inductor',src:'ir_post_fusion.txt',count:PA.counts[3],code:()=>INDC[t],tab:'Inductor',gap:80,compact:cu?1:0,order:PA.aten,
+  objs:[...PA.aten.map(i=>{
+   const info=cu?(i in PA.buf?['kept',PA.buf[i],i===0?'graph input':i===1?'op0':i===14?'op1':'op2']:null):IND[i];
+   const kind=info&&info[0]==='kept'?'buf':'fused';
+   const store=info?(info[0]==='kept'?'in memory · buffer '+info[1]+' (kept)':'on chip only · buffer '+info[1]+' removed by fusion'):'on chip only · inlined into op3_loop_body';
+   return o('s'+i,kind,{slot:i,shape:SHP(i),title:info?info[1]:atn(i)[0],kernel:kern(i),par:['2:s'+i],facts:[['Storage',store,info&&info[0]==='removed'?'V.graph.removed_buffers':info?'Inductor graph buffers':'lowering'],['Origin','aten '+atn(i)[0],'IR node origins'],...(i?[['Scheduler node',info?info[2]:'op1_op2_op3 (op3)','ir_post_fusion.txt']]:[])]});
+  })]});
+ L.push({name:'Kernels',src:cu?'ln_gelu.cu · output_code.py':'output_code.py',count:PA.counts[4],code:()=>KER[t],tab:'Kernels',gap:80,
+  objs:[...Object.keys(KERN).map(k=>kobj(k,4)),...[0,1,14,15].map(i=>o('s'+i,'buf',{slot:i,shape:SHP(i),title:PA.buf[i],kernel:kern(i),par:['3:s'+i],facts:[['Buffer',PA.buf[i]+' · '+f32(i)+' · stride ['+(SHP(i)[1])+', 1]','output_code.py'],['Written by',i===0?'graph input':v(KERN[kern(i)].ker),'output_code.py']]}))]});
+ const spec=INSIDE[t][st.open?'open':'shut'],base=L.length;
+ spec.forEach((sp,q)=>{
+  const lvl=base+q,[kind,lev]=sp[2].split(':');
+  const objs=cu?CUL.map((c,k)=>{
+    const n=c[+lev];
+    return o(c[0],'ins',{pos:CUPOS(k),count:n,title:'ln_gelu.cu:'+c[1],kernel:'k1',par:q?[(lvl-1)+':'+c[0]]:['4:k1'],
+     facts:[['Source','ln_gelu.cu:'+c[1]+'  '+c[2],'.loc / line info'],['Instructions',n+' in the compiled kernel','debug line info'],['Inside a loop','no: no backward branch around these instructions','disassembly'],['Opcodes',c[5],'disassembly']]});
+   }):[...Array(14).keys()].map(j=>{
+    const i=j+1,base1=q?[(lvl-1)+':s'+i]:i===1?['4:s1']:i===14?['4:s14']:['3:s'+i];
+    const common=[['ATen op',ATN[i][0],'our hook'],['Triton line',TRL[i],'our hook']];
+    if(kind==='tile')return o('s'+i,'tile',{slot:i,stat:i>=2&&i<=5,count:TTV[i],title:ATN[i][0],kernel:'k1',par:base1,hook:!q,facts:[['Values',TTV[i]+' SSA value'+(TTV[i]>1?'s':''),'.ttir'],['Type',i>=2&&i<=5?'f32 (scalar per program)':'tensor<2048xf32>','.ttir'],...common]});
+    if(kind==='warp')return o('s'+i,'warp',{slot:i,stat:i>=2&&i<=5,count:TTV[i],title:ATN[i][0],kernel:'k1',par:base1,hook:!q,facts:[['Layout',i>=2&&i<=5?'scalar: every thread holds it':'#blocked: 8 warps × 32 threads × 8 floats','.ttgir attribute'],['Per thread',i>=2&&i<=5?'1 float':'8 floats (2048 / 256 threads)','computed from layout'],...common]});
+    const n=NI[lev][i];
+    return o('s'+i,'ins',{slot:i,count:n,title:ATN[i][0],kernel:'k1',par:base1,hook:!q,facts:[['Instructions',n+' in the compiled kernel'+(i===6?' (shared with getitem)':''),'debug line info'],['Inside a loop','no: no backward branch around these instructions','disassembly'],...(MIX[lev]?[['Opcodes',MIX[lev][i],'disassembly']]:[]),...common]});
+   });
+  L.push({name:sp[0],src:sp[1],count:sp[4],code:()=>sp[3],tab:sp[5]||sp[0],inside:true,first:!q,gap:q===0?88:q===1?82:70,objs});
+ });
+ let y=TOP;L.forEach((l,i)=>{if(i)y+=l.gap;l.y=y;l.idx=i;
+  l.xa=0;l.xb=LX;if(l.compact){const n=l.order.length,w=.8+(n-1)*.75;l.cx0=LX/2-w/2}});
+ return L;
+}
+const px=(l,ob)=>l.compact?l.cx0+.4+l.order.indexOf(ob.slot)*.75:(ob.pos!==undefined?ob.pos:sx(ob.slot));
+
+/* ================= lineage ================= */
+let LV=[],BY={};
+function index(){BY={};LV.forEach((l,i)=>l.objs.forEach(ob=>{ob.id=i+':'+ob.key;ob.lv=i;BY[ob.id]=ob}))}
+function lineage(){
+ const sel=BY[st.sel],on=new Set();if(!sel)return on;
+ const kids={};Object.values(BY).forEach(ob=>ob.par.forEach(p=>(kids[p]=kids[p]||[]).push(ob.id)));
+ if(sel.kind==='kernel'){const k=sel.key;Object.values(BY).forEach(ob=>{if(ob.key===k||ob.kernel===k)on.add(ob.id)});if(k!=='k1')Object.values(BY).forEach(ob=>{if(ob.lv>=5)on.delete(ob.id)});return on}
+ const up=id=>{if(on.has(id))return;on.add(id);(BY[id]?.par||[]).forEach(up)};
+ const dn=id=>{on.add(id);(kids[id]||[]).forEach(c=>{if(!on.has(c))dn(c)})};
+ up(st.sel);on.delete(st.sel);dn(st.sel);
+ [...on].forEach(id=>{const ob=BY[id];if(!ob||!ob.kernel)return;if(ob.lv<=4)on.add(ob.lv+':'+ob.kernel);else{on.add('3:k1');on.add('4:k1')}});
+ return on;
+}
+
+/* ================= drawing ================= */
+const COL={val:['#e3ebf5','#b9c7d8','#8ea1b8','#5d7390'],buf:['#B5D4F4','#85B7EB','#378ADD','#185FA5'],on:['#F4C0D1','#ED93B1','#D4537E','#993556'],ins:['#CECBF6','#AFA9EC','#7F77DD','#534AB7']};
+function faces(x0,y0,z0,w,h,d,b){const p=(x,y,z)=>P(x0+x,y0+y,z0+z,b);return {top:[p(0,h,0),p(w,h,0),p(w,h,d),p(0,h,d)],lf:[p(0,0,d),p(w,0,d),p(w,h,d),p(0,h,d)],rt:[p(w,0,0),p(w,0,d),p(w,h,d),p(w,h,0)],sil:[p(0,h,0),p(w,h,0),p(w,0,0),p(w,0,d),p(0,0,d),p(0,h,d)]}}
+function solid(f,c){return `<polygon points="${pts(f.lf)}" fill="${c[1]}" stroke="${c[3]}" stroke-width=".5"/><polygon points="${pts(f.rt)}" fill="${c[2]}" stroke="${c[3]}" stroke-width=".5"/><polygon points="${pts(f.top)}" fill="${c[0]}" stroke="${c[3]}" stroke-width=".5"/>`}
+function dashed(f,col){return [f.lf,f.rt,f.top].map(q=>`<polygon points="${pts(q)}" fill="none" stroke="${col}" stroke-width=".9" stroke-dasharray="3 2.5"/>`).join('')}
+const seg=(A,B,col,wd)=>`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${col}" stroke-width="${wd}"/>`;
+const depth=c=>Math.max(.07,Math.sqrt(c/2048)*1.3);
+const W=.42,HT=.16;
+const insH=n=>.04+Math.sqrt(n)*.06;
+function topY(ob){return ob.kind==='ins'?insH(ob.count||0):HT}
+function drawObj(ob,b,sel,cx){
+ const x0=cx-W/2;let s='',f;
+ if(ob.kind==='val'||ob.kind==='buf'||ob.kind==='fused'){
+  const d=depth(ob.shape[1]),z0=(LY-d)/2;f=faces(x0,0,z0,W,HT,d,b);
+  s=solid(f,ob.kind==='buf'?COL.buf:ob.kind==='fused'?COL.on:COL.val);
+ }else if(ob.kind==='tile'||ob.kind==='warp'){
+  const d=depth(ob.stat?1:2048),z0=(LY-d)/2;f=faces(x0,0,z0,W,HT,d,b);s=solid(f,COL.on);
+  if(ob.kind==='warp'&&!ob.stat)for(let k=1;k<8;k++)s+=seg(P(x0,HT,z0+k*d/8,b),P(x0+W,HT,z0+k*d/8,b),'#993556',.6);
+ }else if(ob.kind==='ins'){
+  const n=ob.count||0,d=.5,z0=(LY-d)/2,w=.34,xb=cx-w/2;
+  f=faces(xb,0,z0,w,insH(n),d,b);s=solid(f,COL.ins);
+ }
+ if(sel)s+=`<polygon points="${pts(f.sil)}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>`;
+ return s;
+}
+function region(ob,b,on){
+ const [a,c]=ob.span,x1=sx(a)-.3,x2=sx(c)+.3,poly=[P(x1,0,.05,b),P(x2,0,.05,b),P(x2,0,LY-.05,b),P(x1,0,LY-.05,b)],hit=on.has(ob.id),sel=ob.id===st.sel;
+ const base=ob.lv===4&&(ob.gen||ob.own)?'#ED93B1':ob.own?'rgba(227,235,245,.75)':ob.gen?'rgba(237,147,177,.75)':'#8aa3c4';
+ return `<polygon class="rg" data-k="${ob.id}" tabindex="0" role="button" aria-label="${esc(LV[ob.lv].name+' kernel: '+v(ob.title))}" points="${pts(poly)}" fill="${ob.lv===4&&(ob.gen||ob.own)?'rgba(237,147,177,.42)':ob.gen?'rgba(237,147,177,.07)':ob.own?'rgba(227,235,245,.06)':'url(#hat)'}" stroke="${sel?'#fff':hit?'#8fd3ff':base}" stroke-width="${sel?2.2:hit?1.6:1.2}"/>`;
+}
+function draw(on){
+ const L=LV,N=L.length;
+ let s='<defs><pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="rgba(67,90,126,.55)"/><line x1="0" y1="0" x2="0" y2="5" stroke="#9db4cd" stroke-width="1" opacity=".5"/></pattern></defs>';
+ const ln=(A,B,a,dash)=>`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#8fd3ff" stroke-width="${a?1.6:.7}" opacity="${a?.95:.22}"${dash?' stroke-dasharray="4 3"':''} pointer-events="none"/>`;
+ for(let i=N-1;i>=0;i--){
+  const l=L[i],b=l.y,dn=p=>[p[0],p[1]+T];
+  const a0=P(l.xa,0,0,b),a1=P(l.xb,0,0,b),a2=P(l.xb,0,LY,b),a3=P(l.xa,0,LY,b);
+  s+=`<polygon points="${pts([a3,a2,dn(a2),dn(a3)])}" fill="#0c2847" stroke="rgba(143,211,255,.22)" stroke-width=".6"/><polygon points="${pts([a1,a2,dn(a2),dn(a1)])}" fill="#0a213b" stroke="rgba(143,211,255,.22)" stroke-width=".6"/><polygon points="${pts([a0,a1,a2,a3])}" fill="${l.inside?'#173e68':'#123659'}" stroke="rgba(143,211,255,.3)" stroke-width=".6"/>`;
+  l.objs.filter(ob=>ob.kind==='kernel').forEach(ob=>s+=region(ob,b,on));
+  l.objs.filter(ob=>ob.kind!=='kernel').sort((p,q)=>px(l,p)-px(l,q)).forEach(ob=>{
+   const hit=on.has(ob.id)||ob.id===st.sel;
+   s+=`<g class="ob" data-k="${ob.id}" tabindex="0" role="button" aria-label="${esc(l.name+': '+v(ob.title))}" opacity="${hit?1:.4}">${drawObj(ob,b,ob.id===st.sel,px(l,ob))}</g>`;
+  });
+  if(i>0){
+   const up=L[i-1];
+   l.objs.forEach(ob=>{if(ob.kind==='kernel')return;ob.par.forEach(pid=>{
+    const p=BY[pid];if(!p)return;const a=(on.has(ob.id)||ob.id===st.sel)&&(on.has(pid)||pid===st.sel);
+    const B=P(px(l,ob),topY(ob),LY/2,b);
+    const from=p.lv===i-1&&p.kind!=='kernel'?P(px(up,p),0,LY/2,up.y):P(px(up,ob),0,LY/2,up.y);
+    s+=ln(from,B,a,0);
+   })});
+   if(i===4)L[3].objs.forEach(ob=>{if(ob.kind!=='fused')return;const a=on.has(ob.id)||ob.id===st.sel;s+=ln(P(sx(ob.slot),0,LY/2,L[3].y),P(sx(ob.slot),0,LY/2,b),a,0)});
+  }
+ }
+ const ins=L.filter(l=>l.inside);
+ if(ins.length)s+=`<line x1="7" y1="${ins[0].y-12}" x2="7" y2="${ins[ins.length-1].y+46}" stroke="#AFA9EC" stroke-width="1.5" opacity=".8"/>`;
+ L.forEach((l,i)=>{
+  const b=l.y,x=l.inside?16:4;
+  s+=`<g class="lvl${i&&i===st.lvl?' cur':''}" data-l="${i}"${i?` role="button" tabindex="0" aria-label="Show ${esc(l.name)} code"`:''}><text class="lt" x="${x}" y="${b+4}">${esc(l.name)}</text><text class="ls" x="${x}" y="${b+22}">${esc(l.src)}</text><text class="lc" x="${x}" y="${b+39}">${esc(l.count)}</text></g>`;
+  if(l.first&&st.t==='cuda'&&st.open){const yy=L[i-1].y+62;s+=`<text class="gapnote" x="${x}" y="${yy}">nvcc: internal stages not saved</text>`}
+  if(l.first)s+=`<g class="tg" data-tog role="button" tabindex="0" aria-label="${st.open?'Close':'Open'} the steps inside the kernel"><text x="${x}" y="${b+57}">${st.open?'▾ close steps':'▸ open '+INSIDE[st.t].open.length+' steps'}</text></g>`;
+ });
+ return s;
+}
+
+/* ================= code panels ================= */
+function parse(txt){
+ const ls=txt.split('\n').map(l=>{
+  if(l.startsWith('~|'))return {fold:+l.slice(2),keys:[]};
+  const f=l.indexOf('~|');if(f>0&&f<l.indexOf('|')+1)return {fold:+l.slice(f+2),keys:l.slice(0,f).split(',')};
+  if(l.startsWith('=|'))return {sep:l.slice(2)};
+  const p=l.indexOf('|');return p<0?{keys:[],tx:l}:{keys:p?l.slice(0,p).split(','):[],tx:l.slice(p+1)}});
+ while(ls.length&&!ls[ls.length-1].fold&&!ls[ls.length-1].sep&&!ls[ls.length-1].tx.trim())ls.pop();
+ return ls;
+}
+const RX=/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(#(?=\s)[^\n]*|\/\/[^\n]*|(?<=^|\s);[^\n]*)|(\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:e-?\d+)?f?)\b)|(\b(?:def|class|return|import|from|for|in|if|else|with|as|self|super|const|float|float4|int|True|False|None|define|load|store|ret|__global__|__device__|__shared__|__restrict__)\b)|(@[\w.]+|\btl\.\w+|\btt\.\w+|\bttg\.\w+|\barith\.\w+|\btorch\.ops\.[\w.]+|\b(?:aten|libdevice|extern_kernels|ops|triton_helpers)\.\w+)/g;
+function hl(s){let o='',i=0;s.replace(RX,(m,str,com,num,kw,fn,off)=>{o+=esc(s.slice(i,off))+`<span class="${str?'s':com?'c':num?'n':kw?'kw':'f'}">${esc(m)}</span>`;i=off+m.length;return m});return o+esc(s.slice(i))}
+function codeHtml(txt,L,on){
+ let n=0,srcLine=null;
+ return parse(txt).map(ln=>{
+  if(ln.sep){n=0;srcLine=null;return `<div class="ln fold sep"><span class="no"></span><span>── ${esc(ln.sep)}</span></div>`}
+  if(ln.fold){const a=n+1;n+=ln.fold;
+   if(!ln.keys.length)return `<div class="ln fold"><span class="no">${a}</span><span>▸ ${ln.fold} line${ln.fold>1?'s':''} not linked to anything on the stack (folded)</span></div>`;
+   const ids=ln.keys.map(k=>L+':'+k).filter(id=>BY[id]);let cl='ln fold k'+(ids.includes(st.sel)?' sel':ids.some(x=>on.has(x))?' on':' dim');
+   const from=srcLine?`line ${srcLine}`:esc(v(BY[ids[0]]?.title||''));
+   return `<div class="${cl}" data-ids="${ids.join(' ')}"><span class="no">${a}</span><span>▸ ${ln.fold} more instruction${ln.fold>1?'s':''} from ${from}</span></div>`}
+  {const m=/, line (\d+)/.exec(ln.tx)||/^\s*\.loc\s+\d+\s+(\d+)/.exec(ln.tx);if(m)srcLine=m[1]}
+  n++;
+  const ids=ln.keys.map(k=>L+':'+k).filter(id=>BY[id]);
+  let cl='ln';if(ids.length)cl+=' k'+(ids.includes(st.sel)?' sel':ids.some(x=>on.has(x))?' on':' dim');
+  return `<div class="${cl}" data-ids="${ids.join(' ')}"><span class="no">${n}</span><span>${hl(ln.tx)||' '}</span></div>`;
+ }).join('');
+}
+function reveal(box){const el=box.querySelector('.sel')||box.querySelector('.on');if(!el)return;const top=el.offsetTop,bot=top+el.offsetHeight;if(top<box.scrollTop+16||bot>box.scrollTop+box.clientHeight-16)box.scrollTop=Math.max(0,top-box.clientHeight*.22)}
+const factsHtml=(ob,withSrc)=>`<table class="facts">${v(ob.facts).map(f=>`<tr><th>${esc(f[0])}</th><td>${esc(f[1])}</td>${withSrc?`<td class="src">${esc(f[2])}</td>`:''}</tr>`).join('')}</table>`;
+
+
+/* ================= legend: only the labels the selection touches ================= */
+const LEGEND=[
+ ['val','<i style="background:#e3ebf5"></i>Graph tensor'],
+ ['buf','<i style="background:#85B7EB"></i>Buffer in memory'],
+ ['on','<i style="background:#ED93B1"></i>On chip only: never written to memory'],
+ ['scratch','<i style="background:#F2C58A"></i>Thread-local scratch: a per-thread array in memory (CPU)'],
+ ['lib','<i class="hat"></i>Library call: insides not visible'],
+ ['ins','<i style="background:#AFA9EC"></i>Instructions in the compiled kernel (height grows with count, square-root scale)']];
+function legendKinds(on){
+ const ks=new Set();
+ [...on,st.sel].forEach(id=>{const ob=BY[id];if(!ob)return;
+  if(ob.kind==='val')ks.add('val');else if(ob.kind==='buf')ks.add('buf');
+  else if(ob.kind==='fused'||ob.kind==='tile'||ob.kind==='warp')ks.add('on');
+  else if(ob.kind==='scratch')ks.add('scratch');
+  else if(ob.kind==='ins')ks.add('ins');
+  else if(ob.kind==='kernel')ks.add(ob.gen||ob.own?'on':'lib')});
+ return ks;
+}
+function legendHtml(on){const ks=legendKinds(on);return '<li class="hd">Legend for this selection:</li>'+LEGEND.filter(e=>ks.has(e[0])).map(e=>`<li>${e[1]}</li>`).join('')}
+/* ================= render ================= */
+const sc=document.getElementById('sc'),srcBox=document.getElementById('src'),outBox=document.getElementById('out'),selBox=document.getElementById('sel'),tip=document.getElementById('tip'),stage=document.getElementById('stage'),tabsEl=document.querySelector('.tabs'),tog=document.getElementById('tog');
+function render(rev){
+ LV=build();index();
+ const N=LV.length;
+ if(!BY[st.sel]){const k=st.sel.split(':')[1];const alt=[...Array(N).keys()].reverse().map(i=>i+':'+k).find(id=>BY[id]);st.sel=alt||'4:k1'}
+ if(!(st.lvl>=1))st.lvl=2;if(st.lvl>=N)st.lvl=N-1;
+ const on=lineage();
+ sc.setAttribute('viewBox',`0 0 650 ${(LV[N-1].y+(LX+LY)*KY+T+14).toFixed(0)}`);
+ sc.innerHTML=draw(on);
+ srcBox.innerHTML=codeHtml(LV[0].code(),0,on);
+ outBox.innerHTML=codeHtml(LV[st.lvl].code(),st.lvl,on);
+ const b=(i,t)=>`<button role="tab" data-l="${i}" aria-selected="${i===st.lvl}">${esc(t)}</button>`;
+ let h=LV.map((l,i)=>i&&!l.inside?b(i,l.tab):'').join('');
+ h+=st.open?`<div class="subt"><span>Inside the kernel</span>${LV.map((l,i)=>l.inside?b(i,l.tab):'').join('')}</div>`:LV.map((l,i)=>l.inside?b(i,'Machine code'):'').join('');
+ tabsEl.innerHTML=h;
+ const ob=BY[st.sel];
+ document.getElementById('lg').innerHTML=legendHtml(on);
+ selBox.innerHTML=`<div class="hd"><b>${esc(LV[ob.lv].name)}</b> · <code>${esc(v(ob.title))}</code></div>${factsHtml(ob,true)}`;
+ tog.setAttribute('aria-pressed',String(st.open));tog.textContent=st.open?'Close the kernel steps':'Open the kernel steps';
+ document.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.t===st.t)));
+ document.querySelector('#src').previousElementSibling.querySelector('span').textContent='model.py';
+ sc.setAttribute('aria-label',`Compile stack of the MLP block, ${st.t==='gpu'?'Triton':'your CUDA kernel'}. Selected: ${LV[ob.lv].name}, ${v(ob.title)}.`);
+ if(rev){reveal(srcBox);reveal(outBox);const el=sc.querySelector(`[data-k="${st.sel}"]`);if(el){const r=el.getBoundingClientRect(),sr=stage.getBoundingClientRect();if(r.top<sr.top+10||r.bottom>sr.bottom-10)stage.scrollTop+=r.top-sr.top-sr.height*.35}}
+}
+function select(id){st.sel=id;const l=+id.split(':')[0];if(l>=1)st.lvl=l;tip.hidden=true;render(true)}
+function toggle(){
+ const [l,k]=st.sel.split(':');st.open=!st.open;
+ const last=st.open?4+INSIDE[st.t].open.length:5;
+ if(+l>=5)st.sel=last+':'+k;
+ if(st.lvl>=5)st.lvl=last;
+ tip.hidden=true;render(true);
+}
+
+/* ================= tooltip ================= */
+function showTip(id,x,y){
+ const ob=BY[id];if(!ob)return;
+ tip.innerHTML=`<div class="hd"><b>${esc(LV[ob.lv].name)}</b> · <code>${esc(v(ob.title))}</code></div>${factsHtml(ob,false)}`;
+ tip.hidden=false;place(x,y);
+}
+function place(x,y){
+ const r=stage.getBoundingClientRect();let l=x-r.left+16,t=y-r.top+16;
+ if(l+tip.offsetWidth>r.width-6)l=x-r.left-tip.offsetWidth-16;
+ if(t+tip.offsetHeight>r.height-6)t=y-r.top-tip.offsetHeight-12;
+ tip.style.left=(Math.max(4,l)+stage.scrollLeft)+'px';tip.style.top=(Math.max(4,t)+stage.scrollTop)+'px';
+}
+
+/* ================= events ================= */
+const hitOf=e=>e.target.closest('.ob,.rg');
+sc.addEventListener('click',e=>{
+ if(e.target.closest('[data-tog]'))return toggle();
+ const h=hitOf(e);if(h)return select(h.dataset.k);
+ const l=e.target.closest('.lvl');if(l&&+l.dataset.l>0){st.lvl=+l.dataset.l;render(true)}
+});
+sc.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ const t=e.target.closest('[data-tog]'),h=hitOf(e),l=e.target.closest('.lvl');
+ if(t){e.preventDefault();toggle()}
+ else if(h){e.preventDefault();const k=h.dataset.k;select(k);sc.querySelector(`[data-k="${k}"]`)?.focus()}
+ else if(l&&+l.dataset.l>0){e.preventDefault();st.lvl=+l.dataset.l;render(true)}
+});
+sc.addEventListener('pointerover',e=>{const h=hitOf(e);if(h)showTip(h.dataset.k,e.clientX,e.clientY)});
+sc.addEventListener('pointermove',e=>{if(!tip.hidden&&hitOf(e))place(e.clientX,e.clientY)});
+sc.addEventListener('pointerout',e=>{const h=hitOf(e);if(h&&!h.contains(e.relatedTarget))tip.hidden=true});
+sc.addEventListener('focusin',e=>{const h=hitOf(e);if(h){const r=h.getBoundingClientRect();showTip(h.dataset.k,r.right,r.top)}});
+sc.addEventListener('focusout',()=>{tip.hidden=true});
+stage.addEventListener('scroll',()=>{tip.hidden=true});
+for(const box of [srcBox,outBox])box.addEventListener('click',e=>{const ln=e.target.closest('.ln.k');if(ln)select(ln.dataset.ids.split(' ')[0])});
+tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){st.lvl=+b.dataset.l;render(true)}});
+tog.addEventListener('click',toggle);
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{st.t=b.dataset.t;render(true)}));
+
+/* ================= state across republishes ================= */
+const start=d=>{if(d&&PATH[d.t])Object.assign(st,{t:d.t,open:d.open!==false,sel:String(d.sel||'2:s6'),lvl:+d.lvl||2});render(true)};
+window.claude?.hot?.snapshot?.(()=>({...st}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
