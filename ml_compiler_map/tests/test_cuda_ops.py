@@ -26,8 +26,10 @@ def kept(tmp_path_factory: pytest.TempPathFactory) -> CudaBuild:
 
 
 def test_build_keeps_ptx_and_cubin(kept: CudaBuild) -> None:
-    assert (kept.keep_dir / "ln_gelu.ptx").exists()
-    assert (kept.keep_dir / "ln_gelu.cubin").exists()
+    from ml_compiler_map.cuda_ops import _kept
+
+    assert _kept(kept.keep_dir, "ln_gelu", "ptx") is not None
+    assert _kept(kept.keep_dir, "ln_gelu", "cubin") is not None  # ln_gelu.cubin or ln_gelu.sm_75.cubin
     assert "-lineinfo" in kept.nvcc_flags
 
 

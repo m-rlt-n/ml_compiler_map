@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from ml_compiler_map.gpu import Profile, attach_launches, profiler_op, triton_machine
+from ml_compiler_map.gpu import Profile, attach_launches, profiler_op, source_offset, triton_machine
 from ml_compiler_map.scrub import Scrubber
 
 
@@ -135,3 +135,13 @@ def test_two_compiles_without_an_autotuner_are_not_guessed(offline_compile: tupl
         {"name": record["name"], "source": KERNEL_SOURCE}, None, [record, other], Scrubber.for_root(path)
     )
     assert res["status"].startswith("2 compiles recorded")
+
+
+def test_source_offset_with_and_without_the_decorators() -> None:
+    source = "@heuristics(x=1)\n@triton.jit\ndef k(a):\n    b = a + 1\n"
+    in_wrapper = "import triton\n\n" + source
+    assert source_offset(in_wrapper, source) == 2
+    # a kernel file with other decorator text: matched from the def line down
+    in_kernel_file = "import triton\n@triton.jit\ndef k(a):\n    b = a + 1\n"
+    assert source_offset(in_kernel_file, source) == 0  # the def is line 3 of both
+    assert source_offset("nothing here\n", source) is None
