@@ -3,7 +3,7 @@
 Record how `torch.compile` turns a model into machine code, one level at a time,
 and write it as a trace (JSON) that the viewer draws as a stack.
 
-<img width="1613" height="920" alt="image" src="https://github.com/user-attachments/assets/3e6a494a-8395-4ba9-bae8-41618fe32331" />
+<img width="1590" height="920" alt="image" src="https://github.com/user-attachments/assets/9f052bbe-9650-4858-8c86-48cd53792382" />
 
 | Level | What it is | Where the trace gets it |
 |---|---|---|
