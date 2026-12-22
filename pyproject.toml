@@ -1,0 +1,40 @@
+[build-system]
+build-backend = "hatchling.build"
+requires = [ "hatchling" ]
+
+[project]
+name = "ml-compiler-map"
+version = "0.2.0"
+description = "Record how torch.compile turns a model into machine code, level by level"
+readme = "README.md"
+requires-python = ">=3.10"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+dependencies = [ "attrs>=24.2", "numpy>=1.26", "torch>=2.8", "typer>=0.12" ]
+scripts.ml-compiler-map = "ml_compiler_map.cli:app"
+
+[dependency-groups]
+dev = [ "pyproject-fmt>=2.5", "pytest>=8", "ruff>=0.8", "ty>=1" ]
+
+[tool.hatch]
+build.targets.wheel.packages = [ "ml_compiler_map" ]
+build.targets.wheel.exclude = [ "ml_compiler_map/tests" ]
+
+[tool.ruff]
+line-length = 120
+lint.select = [ "B", "E", "F", "I", "TID", "UP" ]
+lint.flake8-tidy-imports.ban-relative-imports = "all"
+
+[tool.ty]
+src.exclude = [ "colab" ]  # google.colab exists only on Colab
+
+[tool.pytest]
+ini_options.testpaths = [ "ml_compiler_map" ]
+ini_options.addopts = "--import-mode=importlib"
