@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ML Compiler Map: how torch.compile turned a PyTorch model into kernels and machine code, drawn as an isometric stack from Python through FX, ATen and Inductor to Triton or C++ kernels, PTX, SASS and assembly. Every block and link comes from a capture.">
+<title>ML Compiler Map</title>
+<meta name="claude:search" content="ML Compiler Map: an interactive isometric view of a captured torch.compile run, from Python through FX, ATen and Inductor down to Triton, CUDA or C++ kernels and their PTX, SASS or assembly. Three columns like Compiler Explorer, with every link drawn from a real capture.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0d2d4f;--code:#071b31;--line:rgba(143,211,255,.16);--ink:#f2f7fc;--mute:#9db4cd;--sky:#8fd3ff;--pink:#ff5c8a;--c1:.8fr;--c2:1.5fr;--c3:1.2fr}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 20px 8px}
+header h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.seg{display:flex;flex-wrap:wrap;background:rgba(143,211,255,.08);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--mute)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--sky);color:#0a2540;font-weight:600}
+.pill{border:1px solid rgba(143,211,255,.4);background:none;border-radius:999px;padding:5px 12px;min-height:34px;cursor:pointer;font-size:13px;color:var(--sky)}
+.pill:hover{background:rgba(143,211,255,.1)}
+.pill[aria-pressed=true]{background:var(--sky);color:#0a2540;font-weight:600}
+.prov{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:2px 14px;font:12px/1.5 "JetBrains Mono",monospace;color:var(--mute);padding:4px 10px;border:1px solid var(--line);border-radius:8px}
+.prov b{color:var(--ink);font-weight:500}
+.prov .ok{color:#9ee6d4}.prov .warn{color:#ED93B1}
+.lg{display:flex;flex-wrap:wrap;gap:3px 14px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--mute);flex:1 1 420px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.lg li.hd{color:var(--ink);font-weight:500}
+.lg i.hat{background:repeating-linear-gradient(45deg,rgba(67,90,126,.9) 0 3px,#9db4cd 3px 4px)}
+.lg i.dash{border:1.5px dashed #AFA9EC;background:none}
+details.gl{font-size:13px;color:var(--mute)}
+details.gl[open]{flex-basis:100%}
+details.gl summary{cursor:pointer;color:var(--sky);width:max-content;padding:2px 0}
+details.gl dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0 4px;max-width:1100px}
+details.gl dt{color:var(--ink);font-weight:500}
+details.gl dd{margin:0}
+main{flex:1;min-height:660px;display:grid;grid-template-columns:minmax(0,var(--c1)) 12px minmax(0,var(--c2)) 12px minmax(0,var(--c3));padding:0 16px 12px}
+.pane{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-radius:12px;overflow:hidden}
+.gut{cursor:col-resize;touch-action:none;display:flex;justify-content:center;border-radius:6px}
+.gut::before{content:"";width:2px;margin:12px 0;border-radius:2px;background:rgba(143,211,255,.14)}
+.gut:hover::before,.gut.drag::before,.gut:focus-visible::before{background:var(--sky)}
+.gut:focus-visible{outline:none}
+.ph{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:8px 14px;border-bottom:1px solid var(--line);min-height:52px}
+.ph h2{margin:0;font-size:14px;font-weight:600}
+.ph span{font-size:13px;color:var(--mute);font-family:"JetBrains Mono",monospace}
+.code{position:relative;flex:1;min-height:0;overflow:auto;background:var(--code);font:12.5px/1.65 "JetBrains Mono",ui-monospace,Menlo,monospace;padding:8px 0 24px}
+.ln{display:flex;white-space:pre;padding-right:18px;border-left:3px solid transparent;min-width:max-content}
+.ln .no{flex:none;width:4.2em;padding-right:1.1em;text-align:right;color:#4d6886;user-select:none}
+.ln .kl{flex:none;width:3.4em;padding-right:.9em;text-align:right;color:#8f88d8;opacity:.8;user-select:none}
+.ln.k{cursor:pointer}
+.ln.k:hover{background:rgba(143,211,255,.08)}
+.ln.dim{opacity:.5}
+.ln.on{background:rgba(143,211,255,.08);border-left-color:rgba(143,211,255,.45)}
+.ln.sel{background:rgba(143,211,255,.2);border-left-color:var(--sky)}
+.ln.fold{color:#7f9cbd;font-family:"Hanken Grotesk",sans-serif;font-size:12.5px;padding:2px 0;cursor:pointer}
+.ln.fold:hover{color:var(--ink)}
+.ln.fold .no{color:#3f5a78}
+.c{color:#6f8cad}.s{color:#9ee6d4}.n{color:#c9b8ff}.kw{color:var(--sky)}.f{color:#fff;font-weight:500}
+#stage{position:relative;flex:1;min-height:0;overflow-y:auto;padding:6px 8px 10px}
+#sc{width:100%;height:auto;display:block}
+#sc .ob,#sc .rg{cursor:pointer;outline:none}
+#sc .ob:focus-visible polygon,#sc .rg:focus-visible{stroke:#fff;stroke-width:2}
+#sc .lvl,#sc .tg{cursor:pointer}
+#sc .lvl:hover .lt,#sc .lvl.cur .lt{fill:var(--sky)}
+#sc .tg text{font:600 13px "Hanken Grotesk",sans-serif;fill:#ED93B1}
+#sc .tg:hover text{text-decoration:underline}
+.lt{font:600 16px "Hanken Grotesk",sans-serif;fill:var(--ink)}
+.ls{font:12px "JetBrains Mono",monospace;fill:var(--mute)}
+.lc{font:500 13px "Hanken Grotesk",sans-serif;fill:var(--sky)}
+.gapnote{font:italic 12px "Hanken Grotesk",sans-serif;fill:var(--mute)}
+.msg{padding:18px;color:var(--mute);font-size:14px}
+.msg b{color:var(--ink)}
+#tip{position:absolute;z-index:3;max-width:min(460px,92%);background:#05172a;border:1px solid rgba(143,211,255,.3);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#tip[hidden]{display:none}
+.tabs{display:flex;flex-wrap:wrap;align-items:center}
+.tabs button{border:0;background:none;padding:6px 8px;min-height:36px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--mute)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:rgba(143,211,255,.16);color:#fff;box-shadow:inset 0 -2px 0 var(--sky)}
+.subt{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);margin-top:4px;padding-top:4px}
+.subt span{font:12px "Hanken Grotesk",sans-serif;color:var(--mute);margin:0 6px 0 8px}
+#sel{flex:none;max-height:42%;overflow:auto;padding:9px 14px 10px;border-bottom:1px solid var(--line);font-size:13px;min-height:70px}
+.hd{margin-bottom:4px;color:var(--mute)}
+.hd b{color:var(--ink);font-weight:600}
+.hd code,.facts td{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.facts{border-collapse:collapse;width:100%}
+.facts th{text-align:left;font-weight:500;color:var(--mute);padding:2px 10px 2px 0;vertical-align:top;white-space:nowrap;font-size:12.5px}
+.facts td{padding:2px 10px 2px 0;vertical-align:top}
+.facts td.src{color:#6f8cad;font-size:11.5px;width:28%;padding-right:0}
+@media(max-width:1100px){html,body{height:auto}body{display:block}main{display:flex;flex-direction:column;gap:12px}.gut{display:none}section[aria-label='Compile stack']{order:-2}section[aria-label='Compiled output']{order:-1}.code{max-height:440px;flex:none}#stage{flex:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>ML Compiler Map</h1>
+<div class="seg" id="targets" role="group" aria-label="Capture"></div>
+<ul class="lg" id="lg" aria-label="Legend for the selected block" aria-live="polite"></ul>
+<div class="prov" id="prov" aria-label="Capture provenance"></div>
+<details class="gl"><summary>Glossary</summary>
+<dl>
+<dt>Python</dt><dd>Your source file. A block is a value an FX node's stack trace points to; the graph's inputs are one block.</dd>
+<dt>FX graph</dt><dd>The graph TorchDynamo captured. One block per node; the placeholders (your input and the module's parameters) are grouped into one block.</dd>
+<dt>ATen IR</dt><dd>The graph after AOTAutograd and Inductor's decompositions (post-grad). One block per node.</dd>
+<dt>Inductor</dt><dd>Inductor's operations (scheduler nodes) after fusion. Blue: the operation's buffer is kept in memory. Pink: on chip only, because fusion removed its buffer. Amber (CPU): the buffer was removed, but the kernel keeps the values in a small per-thread array, which lives in memory (usually cache).</dd>
+<dt>Kernels</dt><dd>The code that runs. A pink floor is a kernel Inductor generated; a light floor is a CUDA kernel you wrote; hatched floors are library calls, whose insides are not visible. Blue blocks are the buffers each kernel writes to memory.</dd>
+<dt>Kernel steps</dt><dd>The stages the kernel went through: TTIR and TTGIR (Triton's IRs), LLVM IR, PTX and SASS on GPU; assembly on CPU. One block per line of the kernel source. Its height grows with how many operations or instructions the stage's debug line info ties to that line, on a square-root scale. These are counts in the compiled code, not instructions executed; a fact says whether they sit inside a loop. Closed, only the last stage (the machine code) is shown.</dd>
+<dt>nvcc (CUDA)</dt><dd>nvcc compiles your .cu through its own LLVM-based stages (NVVM IR) before PTX, but does not save them in a readable form, so they are not shown. There is no tile-level stage like TTIR or TTGIR: in CUDA you write per-thread code.</dd>
+<dt>Folds</dt><dd>In a stage's listing, a run of lines tied to the same kernel line shows its first line and folds the rest; click a fold to open it. Long runs tied to no kernel line fold too.</dd>
+<dt>Legend</dt><dd>Shows only the labels that the selected block and its connections use.</dd>
+<dt>Lines</dt><dd>A link between levels. Where each link comes from (a stack trace, node provenance, Inductor's origins, our hook in Inductor's code generator, or debug line info) is listed in the selected block's facts.</dd>
+</dl>
+</details>
+</header>
+<main id="main">
+<section class="pane" aria-label="Python source">
+<div class="ph"><h2>Source</h2><span id="srcname"></span></div>
+<div class="code" id="src"></div>
+</section>
+<div class="gut" data-g="0" role="separator" aria-orientation="vertical" aria-label="Resize the Source and Stack columns" tabindex="0"></div>
+<section class="pane" aria-label="Compile stack">
+<div class="ph"><h2>Stack</h2><button id="tog" class="pill" type="button" aria-pressed="false">Open the kernel steps</button></div>
+<div id="stage"><svg id="sc" viewBox="0 0 650 900" preserveAspectRatio="xMidYMin meet" role="img" aria-label="Compile stack"></svg><div id="tip" hidden></div></div>
+</section>
+<div class="gut" data-g="1" role="separator" aria-orientation="vertical" aria-label="Resize the Stack and Output columns" tabindex="0"></div>
+<section class="pane" aria-label="Compiled output">
+<div class="ph"><div class="tabs" role="tablist" aria-label="Level"></div></div>
+<div id="sel" aria-live="polite" aria-atomic="true"></div>
+<div class="code" id="out" role="tabpanel"></div>
+</section>
+</main>
+<script>
+{
+/* ================= where traces come from ================= */
+// A served copy of the repository has them in ../traces/; the published page carries them in traces/.
+// Each entry is one capture; where an entry lists several files, the first that exists is used. One CPU capture is
+// enough: every level above the machine code is the same on any CPU. mlp_cpu.json is what examples/mlp.py writes.
+const MANIFEST=[['mlp_gpu_triton.json'],['mlp_gpu_cuda.json'],['mlp_cpu.json','reference_linux_x86_64.json']];
+const BASES=['traces/','../traces/'];
+
+/* ================= geometry ================= */
+const S=46,KX=.9*S,KY=.3*S,LX=10.2,LY=1.6,TOP=32,T=6,X0=150+LY*KX;
+const P=(x,y,z,b)=>[X0+(x-z)*KX,b+(x+z)*KY-y*S];
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const W=.42,HT=.16,M=.45;
+const insH=n=>.04+Math.sqrt(n)*.06;
+const depthOf=sh=>{const c=sh&&sh.length?sh[sh.length-1]:1;return Math.max(.07,Math.min(1.45,Math.sqrt(c/2048)*1.3))};
+
+const st={t:null,g:0,open:false,sel:null,tab:'fx',exp:new Set()};
+const TR=[];  // loaded traces: {key, label, data}
+
+/* ================= small helpers over trace fields ================= */
+const DT={float32:'f32',float16:'f16',bfloat16:'bf16',float64:'f64',int64:'i64',int32:'i32',bool:'b8'};
+function tens(t){if(!t)return '';if(Array.isArray(t))return t.map(tens).filter(Boolean).join(', ');const d=String(t.dtype||'').replace('torch.','');return `${DT[d]||d}[${(t.shape||[]).join(', ')}]`}
+const shp=t=>!t?null:Array.isArray(t)?shp(t[0]):t.shape||null;
+const strideOf=t=>t&&!Array.isArray(t)&&t.stride?` · stride [${t.stride.join(', ')}]`:'';
+const tail=id=>String(id).slice(String(id).indexOf(':')+1);
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const short=(s,n=70)=>{s=String(s).trim();return s.length>n?s.slice(0,n-1)+'…':s};
+function mix(counts,n=6){const e=Object.entries(counts||{}).sort((a,b)=>b[1]-a[1]);return e.slice(0,n).map(([k,v])=>`${k} ×${v}`).join(', ')+(e.length>n?', …':'')}
+
+/* Place items at their wanted x, keeping a minimum gap and staying inside [lo, hi]. */
+function spread(items,gap,lo,hi){
+ items.sort((a,b)=>a.x-b.x||a.ord-b.ord);
+ for(let i=1;i<items.length;i++)if(items[i].x<items[i-1].x+gap)items[i].x=items[i-1].x+gap;
+ for(let i=items.length-1;i>=0;i--){const lim=i===items.length-1?hi:items[i+1].x-gap;if(items[i].x>lim)items[i].x=lim}
+ if(items.length&&items[0].x<lo){const n=items.length;items.forEach((it,i)=>it.x=n>1?lo+i*(hi-lo)/(n-1):(lo+hi)/2)}
+}
+
+/* ================= stages inside a kernel ================= */
+const ORDER=['ttir','ttgir','llir','ptx','sass','asm'];
+const STG={ttir:{name:'TTIR',src:'.ttir · Triton IR',loc:'MLIR locations in the .ttir'},ttgir:{name:'TTGIR',src:'.ttgir · Triton GPU IR',loc:'MLIR locations in the .ttgir'},llir:{name:'LLVM IR',src:'.llir',loc:'!DILocation in the .llir'},ptx:{name:'PTX',src:'.ptx',loc:'.loc directives in the .ptx'},sass:{name:'SASS',src:'nvdisasm -gi',loc:'nvdisasm line info'},asm:{name:'Assembly',src:'objdump',loc:'DWARF line info (symbolizer)'}};
+// Branches, to tell whether instructions sit between a label and a backward branch to it.
+const LOOPRX={sass:[/^\s*(\.L_x_\d+):/,/\bBRA\b[^;]*?(\.L_x_\d+)/g],ptx:[/^\s*(\$L__\w+):/,/\bbra(?:\.uni)?\s+(\$L__\w+)/g],llir:[/^([\w.$-]+):/,/\blabel %([\w.$-]+)/g]};
+const ARMJ=/^(?:j[a-z]{1,3}|b(?:\.[a-z]{2})?|cbn?z|tbn?z)\s+(?:[^,\s]+,\s*)*(?:0x)?([0-9a-f]+)\b/;
+
+function cpuStage(me){
+ const text=[],lines={},loops=[];
+ for(const f of me.asm||[]){
+  text.push(`${f.fn}:`);
+  const at={},start=text.length,hex=a=>String(a).replace(/^0x/,'').replace(/^0+(?=.)/,'');
+  f.rows.forEach((r,i)=>{text.push(`  ${r.a}:  ${r.t}`);at[hex(r.a)]=start+i+1;if(r.kind==='kernel'&&r.line!=null)lines[text.length]=r.line});
+  f.rows.forEach((r,i)=>{const m=ARMJ.exec(r.t);if(!m)return;const to=parseInt(m[1],16),from=parseInt(r.a,16);const ti=at[hex(m[1])];if(to<from&&ti&&start+i+1-ti>1)loops.push([ti,start+i+1])});
+  text.push('');
+ }
+ const tot=me.totals||{};
+ return {status:me.status,unit:'instructions',text:text.join('\n'),count:tot.kernel_functions,attributed:tot.attributed_to_kernel_lines,lines,by_line:me.by_line||{},loops,cpu:true};
+}
+function loopsOf(key,stg){
+ if(stg.loops)return stg.loops;
+ const rx=LOOPRX[key];if(!rx)return null;
+ const ls=stg.text.split('\n'),def={},loops=[];
+ ls.forEach((l,i)=>{const m=rx[0].exec(l);if(m)def[m[1]]=i});
+ ls.forEach((l,i)=>{if(key==='llir'&&!/\bbr\b/.test(l))return;for(const m of l.matchAll(rx[1])){const d=def[m[1]];if(d!==undefined&&d<i&&i-d>1)loops.push([d+2,i+1])}});
+ return loops;
+}
+function stagesOf(me){
+ if(!me||me.status!=='ok')return [];
+ if(me.stages)return ORDER.filter(k=>me.stages[k]&&me.stages[k].status==='ok').map(k=>[k,me.stages[k]]);
+ if(me.asm)return [['asm',cpuStage(me)]];
+ return [];
+}
+function opcodeOf(line){
+ let s=line.trim().replace(/^\/\*[0-9a-f]+\*\/\s*/i,'').replace(/^\{\s*/,'').replace(/^@!?%?\w+\s+/,'');
+ const m=/^(?:%[\w.#-]+(?::\d+)?(?:\s*,\s*%[\w.#-]+)*\s*=\s*)?"?([A-Za-z_][\w.]*)/.exec(s);return m?m[1]:null;
+}
+
+/* ================= build the stack from a trace ================= */
+function buildModel(d,gi,open){
+ const g=d.graphs[gi],meta=d.meta||{},O={},L=[],tabs=[];
+ const gpu=meta.device==='cuda'||!!meta.gpu;
+ const level=(key,name,src,x)=>{const l=Object.assign({key,name,src,objs:[]},x);l.i=L.length;L.push(l);return l};
+ const put=(l,ob)=>{ob.lv=l.i;ob.par=ob.par||[];ob.facts=ob.facts||[];l.objs.push(ob);O[ob.id]=ob;return ob};
+
+ /* --- the ATen graph sets the x axis --- */
+ const aten=g.aten.nodes.filter(n=>n.op!=='output'),aIn=aten.filter(n=>n.op==='placeholder'),aCall=aten.filter(n=>n.op!=='placeholder');
+ const fxAll=g.fx.nodes.filter(n=>n.op!=='output'),fIn=fxAll.filter(n=>n.op==='placeholder'),fCall=fxAll.filter(n=>n.op!=='placeholder');
+ const slots=(aIn.length?1:0)+aCall.length,step=slots>1?Math.min(.62,(LX-2*M)/(slots-1)):0,a0=LX/2-step*(slots-1)/2;
+ const AX={};aIn.forEach(n=>AX[n.id]=a0);aCall.forEach((n,i)=>AX[n.id]=a0+((aIn.length?1:0)+i)*step);
+ const atenObj=id=>aIn.some(n=>n.id===id)?'aten:#inputs':id,fxObj=id=>fIn.some(n=>n.id===id)?'fx:#inputs':id;
+ const mainInput=fIn.find(n=>!/_parameters_|_buffers_/.test(n.name))||fIn[0];
+ const inShape=shp(mainInput?.tensor);
+
+ /* --- Inductor --- */
+ const ind=g.inductor,bufs=Object.fromEntries(ind.buffers.map(b=>[b.id,b])),groups=Object.fromEntries(ind.groups.map(x=>[x.id,x]));
+ const kerns=g.kernels.kernels,mach=Object.fromEntries((g.machine?.kernels||[]).map(m=>[m.kernel,m]));
+ const kernOf={};kerns.forEach(k=>k.ops.forEach(o=>kernOf[o]=k));
+ const computedBy={};ind.ops.forEach(o=>(o.computes||[]).forEach(a=>(computedBy[a]=computedBy[a]||[]).push(o.id)));
+ const opName=id=>tail(id);
+
+ /* CPU: a removed buffer whose values the kernel keeps in a per-thread array. */
+ function scratchOf(op){
+  const k=kernOf[op.id];if(!k||k.kind!=='cpp'||!k.source)return null;
+  const src=k.source.split('\n');
+  for(const [ln,ops] of Object.entries(k.source_lines||{})){
+   if(!ops.includes(op.id))continue;const m=/\b(local_buffer_data_\d+)\b/.exec(src[ln-1]||'');if(!m)continue;
+   const di=src.findIndex(l=>l.includes('buf_'+m[1])&&/make_unique/.test(l));const sz=di>=0?/make_unique<(\w+)\s*\[\]>\((\d+)L?\)/.exec(src[di]):null;
+   return {name:m[1],decl:di+1,use:+ln,type:sz?`${sz[1]}[${sz[2]}]`:'array'};
+  }
+  return null;
+ }
+ function storage(op){
+  const b=bufs[(op.outputs||[])[0]];
+  if(!b)return {kind:'on',text:'no output buffer',src:'Inductor'};
+  if(b.removed){const sc=scratchOf(op);
+   if(sc)return {kind:'scratch',b,text:`thread-local scratch: ${b.name} was removed, and each thread keeps the values in ${sc.name}, a ${sc.type} (kernel lines ${sc.decl} and ${sc.use})`,src:'removed_buffers · kernel source'};
+   return {kind:'on',b,text:`on chip only: ${b.name} was removed by fusion`,src:'V.graph.removed_buffers'};}
+  return {kind:'buf',b,text:`in memory: ${b.name} (${b.storage})`,src:'Inductor graph buffers'};
+ }
+
+ /* --- x positions, top-down from the ATen axis --- */
+ const atenX=id=>AX[id];
+ // Python and FX sit as a compact row in the middle of their floor; the links fan out to ATen below.
+ const compact=ids=>{const n=ids.length,sp=n>1?Math.min(.75,(LX-2*M)/(n-1)):0,c0=LX/2-sp*(n-1)/2;return Object.fromEntries(ids.map((id,i)=>[id,c0+i*sp]))};
+ const pyVals=d.python.values;
+ const FXP=compact([...(fIn.length?['fx:#inputs']:[]),...fCall.map(n=>n.id)]);
+ const PYP=compact(pyVals.map(v=>v.id));
+ // An operation stands in the column of the ATen node its buffer equals (origin_node), else of what it computes.
+ const opPlaced=ind.ops.map((o,i)=>({id:o.id,x:AX[o.origin_node]??mean((o.computes?.length?o.computes:o.origins||[]).map(a=>AX[a]).filter(x=>x!=null))??LX/2,ord:i}));spread(opPlaced,Math.max(.5,step*.98),M,LX-M);
+ const IX=Object.fromEntries(opPlaced.map(p=>[p.id,p.x]));
+
+ /* --- Python --- */
+ const pyFile=d.python.files[0]||{path:'',text:''};
+ const lp=level('py','Python',pyFile.path,{count:plural(pyVals.length,'value'),compact:1});
+ pyVals.forEach(v=>put(lp,{id:v.id,kind:'val',x:PYP[v.id],shape:v.kind==='input'?inShape:shp(v.tensor),title:v.kind==='input'?'inputs':`line ${v.line}`,
+  facts:[['Line',`${v.file}:${v.line}  ${v.code}`,v.kind==='input'?'the function the graph was traced from':'FX node stack_trace'],
+   ...(v.kind==='input'?[['Graph inputs',plural((v.fx||[]).length,'placeholder')+': '+(v.fx||[]).map(tail).join(', '),'FX placeholders']]:[['Tensor',tens(v.tensor),'FX node meta["val"]']]),
+   ['FX nodes',(v.fx||[]).map(tail).join(', ')||'none','FX node stack_trace']]}));
+
+ /* --- FX --- */
+ const lf=level('fx','FX graph','Dynamo graph',{count:`${plural(fCall.length,'node')} · ${plural(fIn.length,'input')}`});
+ if(fIn.length)put(lf,{id:'fx:#inputs',kind:'val',x:FXP['fx:#inputs'],shape:inShape,title:plural(fIn.length,'input'),members:fIn.map(n=>n.id),
+  par:pyVals.filter(v=>(v.fx||[]).some(f=>fIn.some(n=>n.id===f))).map(v=>v.id),
+  facts:[['Placeholders',fIn.map(n=>`${n.name}: ${tens(n.tensor)}`).join(' · '),'Dynamo graph'],['Source',mainInput?.source?`${mainInput.source.file}:${mainInput.source.line}`:'the traced function\'s arguments','placeholder']]});
+ fCall.forEach(n=>put(lf,{id:n.id,kind:'val',x:FXP[n.id],shape:shp(n.tensor),title:n.name,
+  par:[n.python||pyVals.find(v=>(v.fx||[]).includes(n.id))?.id].filter(Boolean),
+  facts:[['Node',`${n.name} = ${n.target}`,'Dynamo graph'],['Tensor',tens(n.tensor)+strideOf(n.tensor),'meta["val"]'],
+   ...(n.source?[['Source',`${n.source.file}:${n.source.line}  ${n.source.code}`,'stack_trace']]:[]),
+   ...(n.module?[['Module',`${n.module.path} (${n.module.type})`,'nn_module_stack']]:[])]}));
+
+ /* --- ATen --- */
+ const la=level('aten','ATen IR','post-grad graph',{count:`${plural(aCall.length,'node')} · ${plural(aIn.length,'input')}`});
+ if(aIn.length)put(la,{id:'aten:#inputs',kind:'val',x:a0,w:W*Math.min(1,step/.62),shape:inShape,title:plural(aIn.length,'input'),members:aIn.map(n=>n.id),par:fIn.length?['fx:#inputs']:[],
+  facts:[['Placeholders',aIn.map(n=>`${n.name}: ${tens(n.tensor)}`).join(' · '),'post-grad graph'],...(g.notes||[]).map(t=>['Linked to FX',t,'capture'])]});
+ aCall.forEach(n=>{
+  const by=computedBy[n.id]||[];
+  const users=(n.users||[]).map(u=>tail(u));
+  const why=by.length?[['Computed by',by.map(opName).join(', '),'Inductor op origins']]:
+   [['Computed by','no Inductor operation lists it'+(users.length?`; its users (${users.join(', ')}) read it directly`:''),'Inductor op origins']];
+  put(la,{id:n.id,kind:'val',x:AX[n.id],w:W*Math.min(1,step/.62),shape:shp(n.tensor),title:n.name,par:(n.from_fx||[]).map(fxObj),
+   facts:[['Node',`${n.name} = ${n.target}`,'post-grad graph'],['Tensor',tens(n.tensor)+strideOf(n.tensor),'meta["val"]'],
+    ['From FX',(n.from_fx||[]).map(tail).join(', ')||'none recorded','meta["from_node"]'],
+    ...(n.original_aten?[['Original op',n.original_aten,'meta["original_aten"]']]:[]),...why]});
+ });
+
+ /* --- Inductor --- */
+ const kept=ind.buffers.filter(b=>!b.removed).length,gone=ind.buffers.length-kept;
+ const li=level('ind','Inductor','ir_post_fusion.txt',{count:`${plural(ind.ops.length,'op')} · ${kept} kept · ${gone} removed`});
+ ind.ops.forEach(o=>{
+  const s=storage(o),grp=groups[o.group];
+  put(li,{id:o.id,kind:s.kind,x:IX[o.id],shape:s.b?.shape||null,title:o.name,
+   par:(o.computes?.length?o.computes:[]).map(atenObj).filter((v,i,a)=>a.indexOf(v)===i),
+   facts:[['Operation',`${o.name} · ${o.type}${o.ir?' ('+o.ir+')':''}`,'ir_post_fusion.txt'],
+    ...(grp&&grp.members.length>1?[['Fused group',`${grp.name} (${grp.type})`,'ir_post_fusion.txt']]:[]),
+    ['Computes',(o.computes||[]).map(tail).join(', ')||'none','IR node origins'],
+    ['Origin node',o.origin_node?tail(o.origin_node):'none recorded','IR node origin_node'],
+    ['Storage',s.text+(s.b?` · ${tens(s.b)}`:''),s.src],
+    ...(o.is_reduction?[['Reduction','yes','scheduler node']]:[]),
+    ...(o.extern_kernel?[['Library call',o.extern_kernel,'ExternKernel']]:[])]});
+ });
+
+ /* --- Kernels --- */
+ const nGen=kerns.filter(k=>k.kind!=='extern').length,nOwn=kerns.filter(k=>k.kind==='extern'&&mach[k.id]?.kind==='cuda').length,nLib=kerns.length-nGen-nOwn;
+ const lk=level('k','Kernels','output_code.py',{count:`${plural(kerns.length,'kernel')} · ${nGen?nGen+' generated':nOwn?nOwn+' from your .cu':'all library calls'}`});
+ kerns.forEach(k=>{
+  const me=mach[k.id],xs=k.ops.map(o=>IX[o]).filter(x=>x!=null),a=Math.min(...xs)-.33,b=Math.max(...xs)+.33;
+  const role=k.kind==='extern'?(me?.kind==='cuda'?'own':'lib'):'gen';
+  const f=[['Kernel',k.name,'output_code.py'],
+   ['Kind',role==='gen'?`${k.kind==='triton'?'Triton':'C++'} kernel generated by Inductor`:role==='own'?`your CUDA op, called through ${k.library}`:`library call: ${k.library}`,'output_code.py'],
+   ['Operations',k.ops.map(opName).join(', '),'kernel groups'],
+   ...(k.inductor_comment?.original_aten?[['Original ATen',k.inductor_comment.original_aten.join(', '),'Inductor\'s comment above the call']]:[]),
+   ...(k.launched?[['Launched on the GPU',k.launched.join(' · ')+(k.launched_by?` (by ${k.launched_by})`:''),'torch.profiler, by correlation id']]:[]),
+   ...(k.launch_note?[['Launch note',k.launch_note,'capture']]:[]),
+   ...(k.provenance_handle?[['Provenance handle',k.provenance_handle,'Inductor provenance tracking']]:[])];
+  if(me?.kind==='triton'){const c=me.compile||{};f.push(['Compile',`${c.num_warps} warps · ${c.num_stages} stage${c.num_stages===1?'':'s'} · ${c.shared} B shared · ${me.registers_per_thread} registers/thread`,'Triton compile metadata · cubin'],['Which compile',c.chosen||'','capture']);(me.layouts||[]).forEach(x=>f.push(['Layout #'+x.name,x.spec,'.ttgir']))}
+  if(me?.kind==='cuda')f.push(['Compiled by','nvcc '+(me.nvcc_flags||[]).join(' '),'cpp_extension.load'],['Registers',`${me.registers_per_thread} per thread`,'cubin'],['Not shown',me.not_saved||'','nvcc']);
+  if(me?.kind==='cpp'){const t=me.totals||{};f.push(['Binary',`${me.format} · ${me.binary||''}`,'PyCodeCache'],['Line info',`${me.attribution} · ${Math.round((me.line_info_coverage||0)*100)}% of instructions`,me.symbolizer||''],['Instructions',`${t.kernel_functions} in kernel functions · ${t.attributed_to_kernel_lines} tied to kernel lines · ${t.helper_functions} in helpers`,'disassembly'],['External calls',(me.external_calls||[]).length+' (OpenMP, Sleef, C++ runtime, …)','disassembly'])}
+  if(me&&me.status!=='ok')f.push(['Machine code',me.status,'capture']);
+  put(lk,{id:k.id,kind:'region',role,span:[a,b],x:(a+b)/2,title:k.name,par:[...k.ops],facts:f});
+  k.ops.forEach(oid=>{const o=ind.ops.find(x=>x.id===oid);(o?.outputs||[]).forEach((bid,j)=>{const bf=bufs[bid];if(!bf||bf.removed)return;
+   put(lk,{id:bid,kind:'buf',x:IX[oid]+j*.3,shape:bf.shape,title:bf.name,kernel:k.id,par:[oid],
+    facts:[['Buffer',`${bf.name} · ${tens(bf)}${bf.stride?` · stride [${bf.stride.join(', ')}]`:''}`,'Inductor graph buffers'],['Storage',bf.storage,'output_code.py'],['Written by',`${k.name} (${opName(oid)})`,'output_code.py']]})})});
+ });
+
+ /* --- inside the kernels --- */
+ const withSteps=kerns.filter(k=>stagesOf(mach[k.id]).length);
+ const allKeys=ORDER.filter(s=>withSteps.some(k=>stagesOf(mach[k.id]).some(([x])=>x===s)));
+ const shown=open?allKeys:allKeys.slice(-1);
+ const srcOf=k=>(mach[k.id]?.kind==='cuda'?mach[k.id].source?.text:k.source)||'';
+ const cols={};  // kernel id -> sorted kernel lines that have a count in a shown stage
+ withSteps.forEach(k=>{const ss=Object.fromEntries(stagesOf(mach[k.id]));const set=new Set();shown.forEach(s=>Object.entries(ss[s]?.by_line||{}).forEach(([ln,n])=>{if(n>0)set.add(+ln)}));cols[k.id]=[...set].sort((a,b)=>a-b)});
+ shown.forEach((sk,q)=>{
+  const one=STG[sk],cuda=withSteps.some(k=>mach[k.id].kind==='cuda');
+  const stagesHere=withSteps.map(k=>[k,Object.fromEntries(stagesOf(mach[k.id]))[sk]]).filter(([,s])=>s);
+  const cnt=stagesHere.reduce((n,[,s])=>n+(s.count||0),0),att=stagesHere.reduce((n,[,s])=>n+(s.attributed||0),0),unit=stagesHere[0]?.[1].unit||'instructions';
+  const name=open?(sk==='asm'?`${meta.machine||''} assembly`.trim():one.name):'Machine code';
+  const m0=mach[stagesHere[0][0].id],srcLabel=sk==='asm'?`objdump · ${m0.format||''}`:(sk==='ptx'&&cuda?'.ptx · nvcc --keep':one.src);
+  const l=level('s:'+sk,name,open?srcLabel:`${sk==='asm'?'assembly':one.name} · ${srcLabel}`,{inside:true,first:q===0,stage:sk,unit,
+   count:`${cnt} ${unit}`,note:`${cnt} ${unit}, ${att===cnt?'all':att} tied to kernel source lines`,gapnote:q===0&&cuda&&open?'nvcc: internal stages not saved':null});
+  stagesHere.forEach(([k,s])=>{
+   const me=mach[k.id],src=srcOf(k).split('\n'),own=me.kind==='cuda',lines=cols[k.id],n=lines.length;
+   const reg=O[k.id],cx=(reg.span[0]+reg.span[1])/2,ROW=15,SP=.62,BW=.34;
+   const rows=Math.max(1,Math.ceil(n/ROW)),per=Math.ceil(n/rows),rowW=(per-1)*SP,x0=Math.max(M,Math.min(cx-rowW/2,LX-M-rowW));
+   const dz=Math.min(.5,(LY-.3-(rows-1)*.14)/rows),zc=r=>LY/2+((rows-1)/2-r)*(dz+.14);  // row 0 is the front row
+   const loops=loopsOf(sk,s),tl=s.text.split('\n'),inLoop={},ops={};
+   Object.entries(s.lines||{}).forEach(([sl,kl])=>{const t=tl[sl-1]||'';if(!s.cpu&&!/\S/.test(t))return;
+    if(loops&&loops.some(([x,y])=>sl>=x&&sl<=y))inLoop[kl]=(inLoop[kl]||0)+1;
+    if(sk!=='sass'||!s.opcodes){const oc=s.cpu?opcodeOf(t.replace(/^\s*[0-9a-f]+:\s*/,'')):opcodeOf(t);if(oc&&!/^(\.loc|\.file|loc|\/\/)/.test(oc)){(ops[kl]=ops[kl]||{})[oc]=(ops[kl][oc]||0)+1}}});
+   const mlir=sk==='ttir'||sk==='ttgir',hasLoop=mlir?/\bscf\.(for|while)\b/.test(s.text):null;
+   lines.forEach((kl,j)=>{
+    const c=s.by_line?.[kl]||0,writers=own?[]:(k.source_lines?.[kl]||[]).filter(o=>O[o]);
+    const par=q?[`s:${shown[q-1]}|${k.id}|${kl}`]:own?[k.id]:writers;
+    const f=[['Kernel line',`${kl}  ${short(src[kl-1]||'',90)}`,own?(me.source?.path||'your .cu'):'kernel source'],
+     [unit==='operations'?'Operations':'Instructions',`${c} ${c===1?unit.replace(/s$/,''):unit} at this stage${s.count?` (${(100*c/s.count).toFixed(1)}% of ${s.count})`:''}`,one.loc]];
+    if(!own)f.push(['Written by',writers.length?writers.map(o=>`${opName(o)} (computes ${(ind.ops.find(x=>x.id===o)?.computes||[]).map(tail).join(', ')})`).join('; '):'no single operation: a line Inductor writes for the whole kernel (indexing, loop or setup code)','our hook in Inductor\'s code generator']);
+    if(c&&unit==='instructions'){if(loops)f.push(['Inside a loop',inLoop[kl]?`${inLoop[kl]} of ${c}: between a branch target and a backward branch to it`:'no: none sits between a branch target and a backward branch to it','branches in this listing']);
+     const oc=sk==='sass'&&s.opcodes?s.opcodes[kl]:ops[kl];if(oc)f.push(['Opcodes',mix(oc),sk==='sass'?'nvdisasm':'this listing'])}
+    if(c&&mlir){if(hasLoop===false)f.push(['Inside a loop','no: this stage has no scf.for or scf.while',`the .${sk}`]);const oc=ops[kl];if(oc)f.push(['Operations',mix(oc),`the .${sk}`])}
+    put(l,{id:`s:${sk}|${k.id}|${kl}`,kind:c?(unit==='operations'?'irop':'ins'):'none',x:x0+Math.floor(j/rows)*SP,z:zc(j%rows),depth:j%rows,d:dz,w:BW,count:c,kernel:k.id,kline:kl,title:`kernel line ${kl}`,par,facts:f});
+   });
+  });
+ });
+
+ /* --- level spacing --- */
+ let y=TOP;L.forEach((l,i)=>{const hmax=Math.max(0,...l.objs.map(o=>o.kind==='ins'||o.kind==='irop'?insH(o.count):HT));if(i)y+=(l.first?88:l.inside?76:80)+Math.max(0,hmax-HT)*S;l.y=y});
+
+ /* --- code tabs: each line of a listing -> the blocks it belongs to --- */
+ const mapOf=(lines,fn)=>{const m=new Map();Object.entries(lines||{}).forEach(([n,ids])=>{const v=[...new Set(ids.map(fn).filter(id=>O[id]))];if(v.length)m.set(+n,v)});return m};
+ const firstStage=shown[0];
+ const lineObj=(k,kl)=>firstStage&&O[`s:${firstStage}|${k.id}|${kl}`]?`s:${firstStage}|${k.id}|${kl}`:null;
+ const pyMap=new Map();pyVals.forEach(v=>{if(v.file===pyFile.path||!v.file)pyMap.set(v.line,[...(pyMap.get(v.line)||[]),v.id])});
+ const left={key:'py',label:pyFile.path,text:pyFile.text,map:pyMap,lv:0};
+ tabs.push({key:'fx',label:'FX graph',text:g.fx.code,map:mapOf(g.fx.lines,fxObj),lv:lf.i});
+ tabs.push({key:'aten',label:'ATen',text:g.aten.code,map:mapOf(g.aten.lines,atenObj),lv:la.i});
+ // Inductor's text: a line belongs to the operation whose block it is in; a group's own lines belong to all its members.
+ const im=new Map(),itext=(ind.text||'').split('\n');
+ ind.groups.forEach(gr=>{const [s0,e0]=gr.text_lines||[0,-1];const names=Object.fromEntries(gr.members.map(m=>[opName(m),m]));let cur=null;
+  for(let n=s0;n<=e0;n++){const t=itext[n-1]||'';const m=/^\s*(\w+?)(?=[.:])/.exec(t);if(m&&names[m[1]])cur=names[m[1]];else if(t.startsWith(gr.name+'.')||t.startsWith(gr.name+':'))cur=null;
+   im.set(n,(cur?[cur]:gr.members).filter(id=>O[id]))}});
+ tabs.push({key:'ind',label:'Inductor',text:ind.text||'',map:im,lv:li.i});
+ const km=mapOf(g.kernels.lines,id=>O[id]?id:bufs[id]?bufs[id].producer:id);
+ const kkl=new Map();
+ kerns.forEach(k=>{if(!k.source||!k.source_first_line)return;k.source.split('\n').forEach((_,i)=>{const n=k.source_first_line+i,o=lineObj(k,i+1);kkl.set(n,i+1);if(o)km.set(n,[o,...(km.get(n)||[])])})});
+ tabs.push({key:'k',label:'Kernels',text:g.kernels.code,map:km,kl:kkl.size?kkl:null,lv:lk.i});
+ withSteps.forEach(k=>{const me=mach[k.id];if(me.kind!=='cuda'||!me.source)return;const m=new Map();me.source.text.split('\n').forEach((_,i)=>{const o=lineObj(k,i+1);if(o)m.set(i+1,[o])});
+  tabs.push({key:'cu|'+k.id,label:(me.source.path||'kernel.cu').split('/').pop(),text:me.source.text,map:m,lv:null})});
+ shown.forEach(sk=>{const l=L.find(x=>x.key==='s:'+sk);withSteps.forEach(k=>{const s=Object.fromEntries(stagesOf(mach[k.id]))[sk];if(!s)return;
+  const m=new Map(),klm=new Map();Object.entries(s.lines||{}).forEach(([sl,kl])=>{klm.set(+sl,kl);const id=`s:${sk}|${k.id}|${kl}`;if(O[id])m.set(+sl,[id])});
+  tabs.push({key:`s:${sk}|${k.id}`,label:open?l.name:'Machine code',sub:withSteps.length>1?k.name:null,text:s.text,map:m,kl:klm,lv:l.i,inside:true,fold:true,
+   note:`${STG[sk].name}: ${s.count} ${s.unit||'instructions'}, ${s.attributed===s.count?'all':s.attributed} tied to kernel source lines. Left: the listing's line; Lnn: the kernel source line it is tied to`,
+   hide:sk==='sass'?/^\s*\/\/##/:null,hideNote:'nvdisasm\'s //## line-info comments are hidden; the links above come from them'})})});
+
+ const kids={};Object.values(O).forEach(o=>o.par.forEach(p=>(kids[p]=kids[p]||[]).push(o.id)));
+ return {g,meta,L,O,tabs,left,kids,gpu,steps:allKeys,cuda:withSteps.some(k=>mach[k.id].kind==='cuda')};
+}
+
+/* ================= lineage of the selection ================= */
+function lineage(Mo,sel){
+ const on=new Set(),ob=Mo.O[sel];if(!ob)return on;
+ const up=id=>{if(on.has(id))return;on.add(id);(Mo.O[id]?.par||[]).forEach(up)};
+ const dn=id=>{on.add(id);(Mo.kids[id]||[]).forEach(c=>{if(!on.has(c))dn(c)})};
+ if(ob.kind==='region'){up(sel);Object.values(Mo.O).forEach(o=>{if(o.kernel===sel)dn(o.id)})}
+ else{up(sel);on.delete(sel);dn(sel)}
+ // a kernel is lit when anything it holds is (an op reaches its kernel through the kernel's own links)
+ Object.values(Mo.O).forEach(o=>{if(o.kernel&&on.has(o.id))on.add(o.kernel)});
+ return on;
+}
+
+/* ================= drawing ================= */
+const COL={val:['#e3ebf5','#b9c7d8','#8ea1b8','#5d7390'],buf:['#B5D4F4','#85B7EB','#378ADD','#185FA5'],on:['#F4C0D1','#ED93B1','#D4537E','#993556'],scratch:['#F8DDB0','#F2C58A','#D9A050','#9A6A22'],ins:['#CECBF6','#AFA9EC','#7F77DD','#534AB7'],irop:['#E9DDF7','#D3BFEF','#A98AD6','#7457A8']};
+function faces(x0,y0,z0,w,h,d,b){const p=(x,y,z)=>P(x0+x,y0+y,z0+z,b);return {top:[p(0,h,0),p(w,h,0),p(w,h,d),p(0,h,d)],lf:[p(0,0,d),p(w,0,d),p(w,h,d),p(0,h,d)],rt:[p(w,0,0),p(w,0,d),p(w,h,d),p(w,h,0)],sil:[p(0,h,0),p(w,h,0),p(w,0,0),p(w,0,d),p(0,0,d),p(0,h,d)]}}
+function solid(f,c){return `<polygon points="${pts(f.lf)}" fill="${c[1]}" stroke="${c[3]}" stroke-width=".5"/><polygon points="${pts(f.rt)}" fill="${c[2]}" stroke="${c[3]}" stroke-width=".5"/><polygon points="${pts(f.top)}" fill="${c[0]}" stroke="${c[3]}" stroke-width=".5"/>`}
+function dashed(f,col){return [f.lf,f.rt,f.top].map(q=>`<polygon points="${pts(q)}" fill="none" stroke="${col}" stroke-width=".9" stroke-dasharray="3 2.5"/>`).join('')}
+const BG=[10,37,64],hexs=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+// further back rows fade toward the background: front row as is, each row behind about a quarter darker
+const shade=(c,f)=>!f?c:'#'+hexs(c).map((v,i)=>Math.round(v+(BG[i]-v)*f).toString(16).padStart(2,'0')).join('');
+const fade=ob=>Math.min(.6,(ob.depth||0)*.3);
+const topY=ob=>ob.kind==='ins'||ob.kind==='irop'?insH(ob.count||0):ob.kind==='none'?.03:HT;
+function drawObj(ob,b,sel){
+ let f,s;
+ if(ob.kind==='ins'||ob.kind==='irop'||ob.kind==='none'){const w=ob.w||.34,d=ob.d||.5,z0=(ob.z??LY/2)-d/2;f=faces(ob.x-w/2,0,z0,w,topY(ob),d,b);s=ob.kind==='none'?dashed(f,shade('#AFA9EC',fade(ob))):solid(f,COL[ob.kind].map(c=>shade(c,fade(ob))))}
+ else{const d=depthOf(ob.shape),z0=(LY-d)/2,w=ob.w||W;f=faces(ob.x-w/2,0,z0,w,HT,d,b);s=solid(f,COL[ob.kind]||COL.val)}
+ if(sel)s+=`<polygon points="${pts(f.sil)}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>`;
+ return s;
+}
+function region(Mo,ob,b,on){
+ const [x1,x2]=ob.span,poly=[P(x1,0,.05,b),P(x2,0,.05,b),P(x2,0,LY-.05,b),P(x1,0,LY-.05,b)],hit=on.has(ob.id),sel=ob.id===st.sel;
+ const base=ob.role==='gen'?'#ED93B1':ob.role==='own'?'rgba(227,235,245,.75)':'#8aa3c4';
+ const fill=ob.role==='gen'?'rgba(237,147,177,.42)':ob.role==='own'?'rgba(227,235,245,.22)':'url(#hat)';
+ return `<polygon class="rg" data-k="${esc(ob.id)}" tabindex="0" role="button" aria-label="${esc('Kernel: '+ob.title)}" points="${pts(poly)}" fill="${fill}" stroke="${sel?'#fff':hit?'#8fd3ff':base}" stroke-width="${sel?2.2:hit?1.6:1.2}"/>`;
+}
+function draw(Mo,on){
+ const L=Mo.L,N=L.length;
+ let s='<defs><pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="rgba(67,90,126,.55)"/><line x1="0" y1="0" x2="0" y2="5" stroke="#9db4cd" stroke-width="1" opacity=".5"/></pattern></defs>';
+ const ln=(A,B,a,f)=>`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${shade('#8fd3ff',f)}" stroke-width="${a?1.5:.6}" opacity="${a?.95:.18}" pointer-events="none"/>`;
+ // where a link ends: the cross-section of a square column as wide as the line (a flat diamond in this view)
+ const end=(C,a,f)=>{const ex=(a?1.5:.6)/2,ey=ex*KY/KX;return `<polygon points="${pts([[C[0],C[1]-ey],[C[0]+ex,C[1]],[C[0],C[1]+ey],[C[0]-ex,C[1]]])}" fill="${shade('#8fd3ff',f)}" opacity="${a?.95:.35}" pointer-events="none"/>`};
+ // A link is cut where it passes each floor between its ends. The piece above a floor is drawn on top of that floor,
+ // so it goes in; the piece below is drawn under it, so the link seems to pass through.
+ const pieces=L.map(()=>[]),into={};
+ Object.values(Mo.O).forEach(o=>{if(o.kind==='region')return;o.par.forEach(pid=>{const p=Mo.O[pid];if(!p)return;
+  const a=(on.has(o.id)||o.id===st.sel)&&(on.has(pid)||pid===st.sel),f=fade(o),ya=L[p.lv].y,yb=L[o.lv].y;
+  const A=P(p.x,0,p.z??LY/2,ya),B=P(o.x,topY(o),o.z??LY/2,yb);let prev=A;
+  for(let k=p.lv+1;k<o.lv;k++){const t=(L[k].y-ya)/(yb-ya),C=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];pieces[k].push(ln(prev,C,a,f));prev=C}
+  (into[o.id]=into[o.id]||[]).push(ln(prev,B,a,f)+end(B,a,f))})});
+ for(let i=N-1;i>=0;i--){
+  const l=L[i],b=l.y,dn=p=>[p[0],p[1]+T];
+  const a0=P(0,0,0,b),a1=P(LX,0,0,b),a2=P(LX,0,LY,b),a3=P(0,0,LY,b);
+  s+=`<polygon points="${pts([a3,a2,dn(a2),dn(a3)])}" fill="#0c2847" stroke="rgba(143,211,255,.22)" stroke-width=".6"/><polygon points="${pts([a1,a2,dn(a2),dn(a1)])}" fill="#0a213b" stroke="rgba(143,211,255,.22)" stroke-width=".6"/><polygon points="${pts([a0,a1,a2,a3])}" fill="${l.inside?'#173e68':'#123659'}" stroke="rgba(143,211,255,.3)" stroke-width=".6"/>`;
+  l.objs.filter(o=>o.kind==='region').forEach(o=>s+=region(Mo,o,b,on));
+  // links from the levels above, under this level's blocks
+  s+=pieces[i].join('');
+  // back to front, so nearer blocks cover farther ones
+  l.objs.filter(o=>o.kind!=='region').sort((p,q)=>p.x+(p.z??LY/2)-q.x-(q.z??LY/2)).forEach(o=>{
+   const hit=on.has(o.id)||o.id===st.sel;
+   s+=`<g class="ob" data-k="${esc(o.id)}" tabindex="0" role="button" aria-label="${esc(l.name+': '+o.title)}" opacity="${hit?1:.38}">${drawObj(o,b,o.id===st.sel)}</g>`+(into[o.id]||[]).join('');
+  });
+ }
+ const ins=L.filter(l=>l.inside);
+ if(ins.length)s+=`<line x1="7" y1="${ins[0].y-12}" x2="7" y2="${ins[ins.length-1].y+46}" stroke="#AFA9EC" stroke-width="1.5" opacity=".8"/>`;
+ L.forEach((l,i)=>{
+  const b=l.y,x=l.inside?16:4,tab=Mo.tabs.find(t=>t.lv===i);
+  s+=`<g class="lvl${tab&&tab.key===st.tab?' cur':''}" data-l="${i}"${tab?` role="button" tabindex="0" aria-label="Show ${esc(l.name)} code"`:''}><text class="lt" x="${x}" y="${b+4}">${esc(l.name)}</text><text class="ls" x="${x}" y="${b+22}">${esc(l.src)}</text><text class="lc" x="${x}" y="${b+39}">${esc(l.count)}</text></g>`;
+  if(l.gapnote)s+=`<text class="gapnote" x="${x}" y="${(L[i-1].y+b)/2+18}">${esc(l.gapnote)}</text>`;
+  if(l.first&&Mo.steps.length>1)s+=`<g class="tg" data-tog role="button" tabindex="0" aria-label="${st.open?'Close':'Open'} the steps inside the kernel"><text x="${x}" y="${b+57}">${st.open?'▾ close steps':'▸ open '+plural(Mo.steps.length,'step')}</text></g>`;
+ });
+ return s;
+}
+
+/* ================= code panes ================= */
+const RX=/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(#(?=\s)[^\n]*|\/\/[^\n]*|(?<=^|\s);[^\n]*)|(\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:e[-+]?\d+)?f?)\b)|(\b(?:def|class|return|import|from|for|in|if|else|elif|with|as|self|super|const|float|float4|int|void|auto|True|False|None|define|load|store|ret|br|__global__|__device__|__shared__|__restrict__|extern)\b)|(@[\w.]+|\btl\.\w+|\btt\.\w+|\bttg\.\w+|\barith\.\w+|\bscf\.\w+|\btorch\.ops\.[\w.]+|\b(?:aten|libdevice|extern_kernels|ops|triton_helpers)\.\w+)/g;
+function hl(s){if(s.length>600)return esc(s);let o='',i=0;s.replace(RX,(m,str,com,num,kw,fn,off)=>{o+=esc(s.slice(i,off))+`<span class="${str?'s':com?'c':num?'n':kw?'kw':'f'}">${esc(m)}</span>`;i=off+m.length;return m});return o+esc(s.slice(i))}
+const NEUTRAL=/^\s*(\/\/|;|#|\.loc\b|\.file\b|$)/;
+function codeHtml(tab,on){
+ const all=(tab.text||'').split('\n');while(all.length&&!all[all.length-1].trim())all.pop();
+ // hidden lines keep their numbers: ls holds the shown lines, no[] their line numbers in the listing
+ const keep=all.map((t,i)=>i).filter(i=>!(tab.hide&&tab.hide.test(all[i]))),ls=keep.map(i=>all[i]),no=keep;
+ const ids=i=>tab.map.get(no[i]+1)||[],cls=v=>!v.length?'ln':'ln k'+(v.includes(st.sel)?' sel':v.some(x=>on.has(x))?' on':' dim');
+ const klc=i=>{if(!tab.kl)return '';const k=tab.kl.get(no[i]+1);return `<span class="kl"${k!=null?` title="kernel source line ${k}"`:''}>${k!=null?'L'+k:''}</span>`};
+ const row=i=>{const v=ids(i);return `<div class="${cls(v)}" data-ids="${esc(v.join(' '))}"><span class="no">${no[i]+1}</span>${klc(i)}<span>${hl(ls[i])||' '}</span></div>`};
+ const note=t=>`<div class="ln fold" style="cursor:default"><span class="no"></span><span>${esc(t)}</span></div>`;
+ let h=(tab.note?note(tab.note):'')+(keep.length<all.length?note(`${tab.hideNote} (${all.length-keep.length} lines)`):''),i=0;
+ while(i<ls.length){
+  if(!tab.fold){h+=row(i++);continue}
+  const key=ids(i).join(' ');let j=i+1;
+  while(j<ls.length){const k=ids(j).join(' ');if(k===key){j++;continue}
+   if(key&&!k&&NEUTRAL.test(ls[j])){let q=j;while(q<ls.length&&!ids(q).length&&NEUTRAL.test(ls[q]))q++;if(q<ls.length&&ids(q).join(' ')===key){j=q;continue}}
+   break}
+  const run=j-i,fk=tab.key+'@'+i;
+  if(key&&run>=4){
+   const v=key.split(' '),kl=st.model.O[v[0]]?.kline;
+   h+=row(i);
+   if(st.exp.has(fk)){for(let q=i+1;q<j;q++)h+=row(q);h+=`<div class="${cls(v)} fold" data-ids="${esc(key)}" data-fold="${esc(fk)}"><span class="no"></span><span>▴ fold these ${run-1} lines</span></div>`}
+   else h+=`<div class="${cls(v)} fold" data-ids="${esc(key)}" data-fold="${esc(fk)}"><span class="no">${no[i+1]+1}</span><span>▸ ${run-1} more lines from kernel line ${kl}</span></div>`;
+   i=j;continue;
+  }
+  if(!key&&run>=10){
+   if(st.exp.has(fk)){for(let q=i;q<j;q++)h+=row(q);h+=`<div class="ln fold" data-fold="${esc(fk)}"><span class="no"></span><span>▴ fold these ${run} lines</span></div>`}
+   else h+=`<div class="ln fold" data-fold="${esc(fk)}"><span class="no">${no[i]+1}</span><span>▸ ${run} lines not tied to a kernel line</span></div>`;
+   i=j;continue;
+  }
+  for(let q=i;q<j;q++)h+=row(q);i=j;
+ }
+ return h;
+}
+function reveal(box){const el=box.querySelector('.sel')||box.querySelector('.on');if(!el)return;const top=el.offsetTop,bot=top+el.offsetHeight;if(top<box.scrollTop+16||bot>box.scrollTop+box.clientHeight-16)box.scrollTop=Math.max(0,top-box.clientHeight*.22)}
+const factsHtml=(ob,withSrc)=>`<table class="facts">${ob.facts.map(f=>`<tr><th>${esc(f[0])}</th><td>${esc(f[1])}</td>${withSrc?`<td class="src">${esc(f[2])}</td>`:''}</tr>`).join('')}</table>`;
+
+/* ================= legend: only the labels the selection touches ================= */
+const LEGEND=[
+ ['val','<i style="background:#e3ebf5"></i>Graph tensor'],
+ ['buf','<i style="background:#85B7EB"></i>Buffer in memory'],
+ ['on','<i style="background:#ED93B1"></i>On chip only: never written to memory'],
+ ['scratch','<i style="background:#F2C58A"></i>Thread-local scratch: a per-thread array in memory (CPU)'],
+ ['gen','<i style="background:rgba(237,147,177,.6)"></i>Kernel generated by Inductor'],
+ ['own','<i style="background:rgba(227,235,245,.4);border:1px solid #e3ebf5"></i>Your CUDA kernel'],
+ ['lib','<i class="hat"></i>Library call: insides not visible'],
+ ['irop','<i style="background:#D3BFEF"></i>Operations in Triton\'s IR tied to this line (height: square-root of the count)'],
+ ['ins','<i style="background:#AFA9EC"></i>Instructions in the compiled kernel tied to this line (height: square-root of the count)'],
+ ['none','<i class="dash"></i>Nothing tied to this line at this stage']];
+function legendHtml(Mo,on){
+ const ks=new Set();[...on,st.sel].forEach(id=>{const o=Mo.O[id];if(!o)return;ks.add(o.kind==='region'?o.role:o.kind)});
+ return '<li class="hd">Legend for this selection:</li>'+LEGEND.filter(e=>ks.has(e[0])).map(e=>`<li>${e[1]}</li>`).join('');
+}
+
+/* ================= header ================= */
+function provHtml(Mo,d){
+ const m=Mo.meta,pc=Mo.g.provenance_check||{},sp=(k,v)=>v==null||v===''?'':`<span>${k} <b>${esc(v)}</b></span>`;
+ const dev=Mo.gpu?`${m.gpu} · sm ${m.compute_capability} · ${m.sm_count} SMs`:`${m.machine} · ${m.cpu_capability||''}`;
+ return [sp('torch',m.torch),sp('python',m.python),sp('device',dev),Mo.gpu?sp('CUDA',m.cuda):'',Mo.gpu?sp('triton',m.triton):sp('compiler',m.compiler),
+  sp('mode',m.compile?.mode),sp('threads',m.threads),sp('vs eager, max abs diff',m.max_abs_diff_vs_eager),sp('captured',String(m.created||'').slice(0,10)),
+  `<span class="${pc.status==='agree'?'ok':'warn'}">provenance check: ${esc(pc.status||'not run')}</span>`,
+  ...(m.warnings||[]).map(w=>`<span class="warn">${esc(w)}</span>`),
+  d.graphs.length>1?`<span class="warn">${d.graphs.length} graphs (graph breaks); showing graph ${st.g+1}</span>`:''].join('');
+}
+
+/* ================= render ================= */
+const $=id=>document.getElementById(id);
+const sc=$('sc'),srcBox=$('src'),outBox=$('out'),selBox=$('sel'),tip=$('tip'),stage=$('stage'),tabsEl=document.querySelector('.tabs'),tog=$('tog');
+let cacheKey='';
+function current(){return TR.find(t=>t.key===st.t)}
+function model(){const tr=current(),k=`${st.t}|${st.g}|${st.open}`;if(k!==cacheKey){st.model=buildModel(tr.data,st.g,st.open);cacheKey=k}return st.model}
+function defaultSel(Mo){
+ const fx=Mo.L[1].objs.filter(o=>o.id!=='fx:#inputs');
+ const score=o=>{const on=lineage(Mo,o.id);return [...on].filter(id=>Mo.O[id]?.kline!=null).length};
+ return (fx.map(o=>[score(o),o]).sort((a,b)=>b[0]-a[0])[0]||[0,fx[0]||Mo.L[0].objs[0]])[1].id;
+}
+function render(rev){
+ const tr=current();if(!tr)return;
+ let Mo;
+ try{Mo=model()}catch(e){sc.innerHTML='';stage.insertAdjacentHTML('afterbegin',`<div class="msg">This trace could not be drawn: <b>${esc(e.message)}</b></div>`);console.error(e);return}
+ if(!Mo.O[st.sel])st.sel=defaultSel(Mo);
+ if(!Mo.tabs.some(t=>t.key===st.tab))st.tab=Mo.tabs.some(t=>t.key==='fx')?'fx':Mo.tabs[0]?.key;
+ const on=lineage(Mo,st.sel),N=Mo.L.length;
+ sc.setAttribute('viewBox',`0 0 650 ${(Mo.L[N-1].y+(LX+LY)*KY+T+14).toFixed(0)}`);
+ sc.innerHTML=draw(Mo,on);
+ $('srcname').textContent=Mo.left.label;
+ srcBox.innerHTML=codeHtml(Mo.left,on);
+ const tab=Mo.tabs.find(t=>t.key===st.tab);
+ outBox.innerHTML=codeHtml(tab,on);
+ const b=t=>`<button role="tab" data-tab="${esc(t.key)}" aria-selected="${t.key===st.tab}">${esc(t.label)}${t.sub?' · '+esc(t.sub):''}</button>`;
+ const outer=Mo.tabs.filter(t=>!t.inside),inner=Mo.tabs.filter(t=>t.inside);
+ tabsEl.innerHTML=outer.map(b).join('')+(st.open&&inner.length>1?`<div class="subt"><span>Inside the kernel</span>${inner.map(b).join('')}</div>`:inner.map(b).join(''));
+ const ob=Mo.O[st.sel];
+ $('lg').innerHTML=legendHtml(Mo,on);
+ $('prov').innerHTML=provHtml(Mo,tr.data);
+ selBox.innerHTML=ob?`<div class="hd"><b>${esc(Mo.L[ob.lv].name)}</b> · <code>${esc(ob.title)}</code></div>${factsHtml(ob,true)}`:'';
+ tog.hidden=Mo.steps.length<2;tog.setAttribute('aria-pressed',String(st.open));tog.textContent=st.open?'Close the kernel steps':'Open the kernel steps';
+ document.querySelectorAll('#targets [data-t]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.t===st.t)));
+ sc.setAttribute('aria-label',`Compile stack, ${tr.label}. Selected: ${ob?Mo.L[ob.lv].name+', '+ob.title:'nothing'}.`);
+ if(rev){reveal(srcBox);reveal(outBox);const el=sc.querySelector(`[data-k="${CSS.escape(st.sel)}"]`);if(el){const r=el.getBoundingClientRect(),sr=stage.getBoundingClientRect();if(r.top<sr.top+10||r.bottom>sr.bottom-10)stage.scrollTop+=r.top-sr.top-sr.height*.35}}
+}
+function tabFor(Mo,id){const o=Mo.O[id];if(!o)return null;const ts=Mo.tabs.filter(t=>t.lv===o.lv);return (ts.find(t=>t.map&&[...t.map.values()].some(v=>v.includes(id)))||ts[0])?.key||null}
+// A click in the output pane keeps its tab; a click on the stack or in the source shows the block's own level.
+function select(id,from){
+ const Mo=model();if(!Mo.O[id])return;st.sel=id;
+ if(from!=='out'){const t=tabFor(Mo,id);if(t)st.tab=t}
+ tip.hidden=true;render(true);
+}
+function toggle(){
+ const old=model(),o=old.O[st.sel],tabWasInside=old.tabs.find(t=>t.key===st.tab)?.inside;
+ st.open=!st.open;const Mo=model();
+ if(o&&o.kline!=null){const keep=Mo.L.filter(l=>l.inside).map(l=>`${l.key}|${o.kernel}|${o.kline}`);st.sel=keep.find(id=>Mo.O[id]&&id.startsWith(old.L[o.lv].key+'|'))||[...keep].reverse().find(id=>Mo.O[id])||o.kernel}
+ if(tabWasInside&&!Mo.tabs.some(t=>t.key===st.tab))st.tab=Mo.tabs.filter(t=>t.inside).pop()?.key||st.tab;
+ tip.hidden=true;render(true);
+}
+
+/* ================= tooltip ================= */
+function showTip(id,x,y){const Mo=model(),ob=Mo.O[id];if(!ob)return;tip.innerHTML=`<div class="hd"><b>${esc(Mo.L[ob.lv].name)}</b> · <code>${esc(ob.title)}</code></div>${factsHtml(ob,false)}`;tip.hidden=false;place(x,y)}
+function place(x,y){const r=stage.getBoundingClientRect();let l=x-r.left+16,t=y-r.top+16;if(l+tip.offsetWidth>r.width-6)l=x-r.left-tip.offsetWidth-16;if(t+tip.offsetHeight>r.height-6)t=y-r.top-tip.offsetHeight-12;tip.style.left=(Math.max(4,l)+stage.scrollLeft)+'px';tip.style.top=(Math.max(4,t)+stage.scrollTop)+'px'}
+
+/* ================= events ================= */
+const hitOf=e=>e.target.closest('.ob,.rg');
+const levelTab=i=>model().tabs.find(t=>t.lv===i)?.key;
+sc.addEventListener('click',e=>{
+ if(e.target.closest('[data-tog]'))return toggle();
+ const h=hitOf(e);if(h)return select(h.dataset.k,'stack');
+ const l=e.target.closest('.lvl');if(l){const t=levelTab(+l.dataset.l);if(t){st.tab=t;render(true)}}
+});
+sc.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ const t=e.target.closest('[data-tog]'),h=hitOf(e),l=e.target.closest('.lvl');
+ if(t){e.preventDefault();toggle()}
+ else if(h){e.preventDefault();const k=h.dataset.k;select(k,'stack');sc.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus()}
+ else if(l){const tk=levelTab(+l.dataset.l);if(tk){e.preventDefault();st.tab=tk;render(true)}}
+});
+sc.addEventListener('pointerover',e=>{const h=hitOf(e);if(h)showTip(h.dataset.k,e.clientX,e.clientY)});
+sc.addEventListener('pointermove',e=>{if(!tip.hidden&&hitOf(e))place(e.clientX,e.clientY)});
+sc.addEventListener('pointerout',e=>{const h=hitOf(e);if(h&&!h.contains(e.relatedTarget))tip.hidden=true});
+sc.addEventListener('focusin',e=>{const h=hitOf(e);if(h){const r=h.getBoundingClientRect();showTip(h.dataset.k,r.right,r.top)}});
+sc.addEventListener('focusout',()=>{tip.hidden=true});
+stage.addEventListener('scroll',()=>{tip.hidden=true});
+for(const box of [srcBox,outBox])box.addEventListener('click',e=>{
+ const f=e.target.closest('[data-fold]');if(f){const k=f.dataset.fold;st.exp.has(k)?st.exp.delete(k):st.exp.add(k)}
+ const ln=e.target.closest('.ln.k');if(ln&&ln.dataset.ids)return select(ln.dataset.ids.split(' ')[0],box===outBox?'out':'src');
+ if(f)render(false);
+});
+tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){st.tab=b.dataset.tab;render(true)}});
+tog.addEventListener('click',toggle);
+
+/* ================= resizable columns ================= */
+const mainEl=$('main'),DEF=[.8,1.5,1.2],MIN=200;
+let cols=DEF.slice();
+try{const v=JSON.parse(localStorage.getItem('mlcm.cols')||'null');if(Array.isArray(v)&&v.length===3&&v.every(x=>x>0))cols=v}catch(e){}
+function applyCols(){['--c1','--c2','--c3'].forEach((k,i)=>mainEl.style.setProperty(k,cols[i]+'fr'));
+ const tot=cols.reduce((a,b)=>a+b,0);document.querySelectorAll('.gut').forEach((g,i)=>{g.setAttribute('aria-valuenow',String(Math.round(100*cols.slice(0,i+1).reduce((a,b)=>a+b,0)/tot)));g.setAttribute('aria-valuemin','0');g.setAttribute('aria-valuemax','100')})}
+function saveCols(){try{localStorage.setItem('mlcm.cols',JSON.stringify(cols))}catch(e){}}
+function widths(){return [...mainEl.querySelectorAll('.pane')].map(p=>p.getBoundingClientRect().width)}
+function moveGutter(g,dx){const w=widths(),a=g,b=g+1,sum=w[a]+w[b];let wa=Math.max(MIN,Math.min(sum-MIN,w[a]+dx));w[a]=wa;w[b]=sum-wa;cols=w.map(x=>+(x/100).toFixed(3));applyCols()}
+document.querySelectorAll('.gut').forEach(gut=>{
+ const g=+gut.dataset.g;let x0=null,w0=null;
+ gut.addEventListener('pointerdown',e=>{x0=e.clientX;w0=widths();gut.setPointerCapture(e.pointerId);gut.classList.add('drag');e.preventDefault()});
+ gut.addEventListener('pointermove',e=>{if(x0==null)return;const dx=e.clientX-x0,w=w0.slice(),sum=w[g]+w[g+1],wa=Math.max(MIN,Math.min(sum-MIN,w[g]+dx));w[g]=wa;w[g+1]=sum-wa;cols=w.map(x=>+(x/100).toFixed(3));applyCols()});
+ const end=()=>{if(x0==null)return;x0=null;gut.classList.remove('drag');saveCols()};
+ gut.addEventListener('pointerup',end);gut.addEventListener('pointercancel',end);
+ gut.addEventListener('dblclick',()=>{cols=DEF.slice();applyCols();saveCols()});
+ gut.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?-24:e.key==='ArrowRight'?24:0;if(d){e.preventDefault();moveGutter(g,d);saveCols()}else if(e.key==='Home'||e.key==='End'){e.preventDefault();cols=DEF.slice();applyCols();saveCols()}});
+});
+applyCols();
+
+/* ================= loading traces ================= */
+function labelOf(d,file){
+ const m=d.meta||{},kinds=new Set(d.graphs.flatMap(g=>(g.machine?.kernels||[]).map(k=>k.kind)));
+ if(m.device==='cuda'||m.gpu)return 'GPU · '+(kinds.has('cuda')?'CUDA':kinds.has('triton')?'Triton':'library calls');
+ return 'CPU · '+(m.machine==='x86_64'?'x86-64':m.machine||'');
+}
+function addTrace(d,file){
+ if(!d||d.schema!=='ml-compiler-map-trace'||!Array.isArray(d.graphs)||!d.graphs.length)throw new Error(`${file} is not an ML Compiler Map trace`);
+ let label=labelOf(d,file);if(TR.some(t=>t.label===label))label+=' · '+file.replace(/\.json$/,'');
+ const key=file+'#'+TR.length;TR.push({key,label,data:d});return key;
+}
+function targets(){$('targets').innerHTML=TR.map(t=>`<button type="button" data-t="${esc(t.key)}" aria-pressed="${t.key===st.t}">${esc(t.label)}</button>`).join('')}
+$('targets').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||b.dataset.t===st.t)return;st.t=b.dataset.t;st.g=0;st.sel=null;st.exp.clear();cacheKey='';render(true)});
+// A built site (scripts/build_site.py) carries the traces inside the page; otherwise they are fetched from traces/.
+const embedded=()=>[...document.querySelectorAll('script[type="application/json"][data-trace]')].map(e=>{try{return [e.dataset.trace,JSON.parse(e.textContent)]}catch(err){console.warn(err);return null}}).filter(Boolean);
+async function fetchTrace(name){for(const base of BASES){try{const r=await fetch(base+name);if(r.ok)return await r.json()}catch(e){}}return null}
+async function boot(saved){
+ sc.innerHTML='';stage.insertAdjacentHTML('afterbegin','<div class="msg" id="loading">Loading traces…</div>');
+ const inPage=embedded(),got=inPage.length?inPage:await Promise.all(MANIFEST.map(async names=>{for(const n of names){const d=await fetchTrace(n);if(d)return [n,d]}return [names[0],null]}));
+ $('loading')?.remove();
+ got.forEach(([name,d])=>{if(d)try{addTrace(d,name)}catch(e){console.warn(e.message)}});
+ if(!TR.length){stage.insertAdjacentHTML('afterbegin','<div class="msg"><b>No traces found next to this page.</b> Serve the repository (for example <code>python -m http.server</code> from its root, then open /viewer/) or build a self-contained page with <code>python scripts/build_site.py</code>.</div>');return}
+ const pref=TR.find(t=>saved?.t&&t.key===saved.t)||TR[0];
+ st.t=pref.key;
+ if(saved&&saved.t===pref.key){st.open=!!saved.open;st.sel=saved.sel||null;st.tab=saved.tab||'fx';st.g=+saved.g||0}
+ targets();render(true);
+}
+window.claude?.hot?.snapshot?.(()=>({t:st.t,open:st.open,sel:st.sel,tab:st.tab,g:st.g}));
+window.claude?.hot?.ready?window.claude.hot.ready(d=>boot(d)):boot(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>

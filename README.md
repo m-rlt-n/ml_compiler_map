@@ -16,7 +16,7 @@ and write it as a trace (JSON) that the viewer draws as a stack.
 | Machine code (CPU) | instructions per kernel source line | the library Inductor loaded, its symbols, and debug line info followed through inlined calls |
 | Inside a Triton kernel (GPU) | TTIR, TTGIR, LLVM IR, PTX, SASS, each line credited to a kernel line | Triton's own compile record (its compilation listener) for the compile Inductor's autotuner kept; SASS by `nvdisasm` of that compile's cubin |
 | Inside a CUDA op (GPU) | PTX and SASS of your `.cu`, per line | the PTX and cubin nvcc kept while building the op (`-lineinfo --keep`) |
-| Library kernels (GPU) | which cuBLAS kernels a matmul launched | one `torch.profiler` run, matched to the wrapper's calls by launch order |
+| Library kernels (GPU) | which cuBLAS kernels a matmul launched | one `torch.profiler` run: the GPU kernels each op launched, linked by correlation id |
 
 Nothing in a trace is written by hand, and `validate` checks every link before
 anything is drawn. See `docs/style-guide.md` for how the code is written and
@@ -82,16 +82,46 @@ Both need `llvm-symbolizer` (`brew install llvm`; it is found in Homebrew's
 kernel's functions and instruction counts, found by symbol name, and says that
 line attribution is missing.
 
+## View
+
+The viewer is one page, `viewer/index.html`. It reads the traces in `traces/`
+(`mlp_gpu_triton.json`, `mlp_gpu_cuda.json`, and one CPU capture: `mlp_cpu.json`,
+or `reference_linux_x86_64.json` if you haven't captured one; every level above
+the machine code is the same on any CPU), so serve the repository root:
+
+```bash
+uv run python -m http.server 8000      # then open http://localhost:8000/viewer/
+```
+
+Opened straight from disk, a browser won't let the page read `traces/`. For a
+page that works anywhere, build one with the traces inside it:
+
+```bash
+uv run python scripts/build_site.py    # -> site/index.html, one file, no server needed
+```
+
+That file is what to deploy (for example, drag the `site/` folder onto Netlify).
+Rebuild it after a new capture or a change to the viewer.
+
+- Left: your Python. Middle: the stack. Right: the selected level's code, with
+  the selected block's facts and where each fact came from.
+- Click any block, line or tab; lines across all three panes light up with
+  everything linked to the selection. Drag the dividers between the columns to
+  resize them (double-click one to reset).
+- The kernel steps start closed, showing only the machine code; open them to
+  see every stage (TTIR, TTGIR, LLVM IR, PTX, SASS for Triton; PTX and SASS for
+  a CUDA op).
+
 ## Status
 
 - Tested end to end on torch 2.16, Linux x86-64 (gcc 13): `traces/reference_linux_x86_64.json`.
 - The macOS path is tested on real Mach-O ARM64 binaries built by clang, and
   ran once on an Apple Silicon Mac before this version.
 - CPU, inference, static shapes, default mode.
-- GPU: the parts that run without a GPU are tested here on real Triton and nvcc output for a T4 (sm_75):
-  every stage's line attribution, picking the compile that ran, launch matching, and building the CUDA op.
-  The end-to-end GPU captures (`ml_compiler_map/tests/test_capture_gpu.py`) run only on a GPU, so their first
-  run is on Colab.
+- GPU: captured end to end on a Tesla T4 on Colab (torch 2.16, CUDA 13.2, Triton 3.9):
+  `traces/mlp_gpu_triton.json` and `traces/mlp_gpu_cuda.json`. The parts that run without a GPU are also
+  tested on real Triton and nvcc output for sm_75; the end-to-end tests
+  (`ml_compiler_map/tests/test_capture_gpu.py`) run only on a GPU.
 
 ## Layout
 
@@ -103,7 +133,10 @@ examples/mlp_cuda.py    the same block calling the CUDA op in examples/ln_gelu.c
 examples/capture_gpu.py captures both GPU paths
 colab/                  the Colab notebook
 scripts/cuda_toolkit.py a CUDA toolkit matching PyTorch's CUDA, for building the op
+scripts/build_site.py   builds site/index.html: the viewer with the traces inside it
 traces/                 captured traces
 docs/                   style guide, trace format
-viewer/mock.html        the design mock (sample data)
+viewer/index.html       the viewer: draws any trace in traces/
+site/index.html         the built, self-contained viewer (from scripts/build_site.py)
+viewer/mock.html        the design mock it started from (sample data)
 ```
