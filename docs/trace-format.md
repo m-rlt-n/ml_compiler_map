@@ -49,10 +49,12 @@ checked by `ml_compiler_map.validate`.
                   // library calls only:
                   library,
                   inductor_comment? {source_nodes[], original_aten[]},
-                  // GPU: what this call launched (launched_among when several library calls share a gap)
-                  launched?[], launched_among?[] } ],
-      launches?: [names, in launch order, from one torch.profiler run],   // GPU only
-      launch_source?: "torch.profiler, matched to calls by launch order"
+                  // GPU: the GPU work this call launched; for a library call, launched_by names the
+                  // op the profiler linked it to (aten::addmm), by correlation id
+                  launched?[], launched_by?, launch_note? } ],
+      launches?: [every GPU event of one torch.profiler run, in start order],   // GPU only
+      unclaimed_launches?: [launches no call accounts for],
+      launch_source?: "torch.profiler: ..."
     },
     "inductor_provenance": { Inductor's own mapping: preToPost, postToPre, *CodeToPost, ... },
     "provenance_check": { status: "agree" | "differ" | "not available: ...",
@@ -90,8 +92,8 @@ GPU machine entries have `kind: "triton"` or `kind: "cuda"` instead of the CPU f
            lines {stage line: kernel source line}, by_line {kernel source line: count},
            opcodes? {kernel source line: {opcode: count}} } } }       // sass only
 
-{kernel, kind: "cuda", status, source {path, text}, nvcc_flags[], not_saved,
- stages { ptx | sass: same shape, lines pointing into the .cu source } }
+{kernel, kind: "cuda", status, source {path, text}, nvcc_flags[], not_saved, registers_per_thread,
+ stages { ptx | sass: same shape plus file (the kept file read), lines pointing into the .cu source } }
 ```
 
 Device metadata on GPU: `device: "cuda"`, `gpu`, `compute_capability`, `sm_count`, `cuda`, `triton`.

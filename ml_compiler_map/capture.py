@@ -25,7 +25,7 @@ from typing import Any
 import attrs
 
 from ml_compiler_map.cuda_ops import CudaBuild, analyze_build
-from ml_compiler_map.gpu import attach_launches, device_info, profile_launches, triton_machine
+from ml_compiler_map.gpu import Profile, attach_launches, device_info, profile_launches, triton_machine
 from ml_compiler_map.graphs import (
     is_user_file,
     link_aten_to_fx,
@@ -55,7 +55,7 @@ class Run:
 
     got: Any
     want: Any
-    launches: list[str] | None  # GPU kernels launched, in order (from torch.profiler)
+    profile: Profile | None  # what the compiled model launched on the GPU (torch.profiler)
 
 
 SCHEMA = "ml-compiler-map-trace"
@@ -408,10 +408,14 @@ def build_trace(
                 if gi < len(wrappers):
                     text = Path(wrappers[gi]).read_text(encoding="utf-8")
                     g["kernels"] = _kernels_level(rec, inductor, text, scrub)
-                    if run.launches is not None and gi == 0:
-                        attach_launches(g["kernels"]["kernels"], run.launches)
-                        g["kernels"]["launches"] = run.launches
-                        g["kernels"]["launch_source"] = "torch.profiler, matched to calls by launch order"
+                    if run.profile is not None and gi == 0:
+                        unclaimed = attach_launches(g["kernels"]["kernels"], run.profile)
+                        g["kernels"]["launches"] = list(run.profile.launches)
+                        g["kernels"]["unclaimed_launches"] = unclaimed
+                        g["kernels"]["launch_source"] = (
+                            "torch.profiler: a library call's GPU work is what its op launched "
+                            "(by correlation id); a Triton kernel launches under its own name"
+                        )
                     if options.machine_code:
                         module = rec.modules.get(wrappers[gi])
                         g["machine"] = _machine_level(g["kernels"]["kernels"], rec, module, scrub, options, warnings)
@@ -475,12 +479,12 @@ def capture(
         with torch.no_grad():
             want = model(*example_inputs)
         on_gpu = any(isinstance(x, torch.Tensor) and x.is_cuda for x in example_inputs)
-        launches = profile_launches(compiled, example_inputs) if on_gpu else None
+        profile = profile_launches(compiled, example_inputs) if on_gpu else None
     finally:
         torch._dynamo.reset()
 
     options = Options(machine_code=machine_code, force_rebuild=force_rebuild, cuda_builds=tuple(cuda_builds))
-    trace = build_trace(rec, model, example_inputs, Run(got=got, want=want, launches=launches), config, options)
+    trace = build_trace(rec, model, example_inputs, Run(got=got, want=want, profile=profile), config, options)
     if out is not None:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         Path(out).write_text(json.dumps(trace, indent=1), encoding="utf-8")

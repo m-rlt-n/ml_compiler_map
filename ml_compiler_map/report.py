@@ -52,10 +52,15 @@ def _machine_lines(g: dict[str, Any]) -> list[str]:
 
 def summary(trace: dict[str, Any]) -> str:
     m = trace["meta"]
+    if m.get("device") == "cuda":
+        device = (
+            f"{m['gpu']} (sm {m['compute_capability']}, {m['sm_count']} SMs) · CUDA {m['cuda']} · Triton {m['triton']}"
+        )
+    else:
+        device = f"{m['machine']} · {m.get('cpu_capability')} · BLAS {m.get('blas')}"
     out = [
-        f"torch {m['torch']} · python {m['python']} · {m['machine']} · {m.get('cpu_capability')}"
-        f" · BLAS {m.get('blas')}",
-        f"compiler: {m.get('compiler')}",
+        f"torch {m['torch']} · python {m['python']} · {device}",
+        *([f"compiler: {m['compiler']}"] if m.get("compiler") else []),
         f"compiled vs eager, max abs diff: {m.get('max_abs_diff_vs_eager')}",
     ]
     py = trace.get("python") or {"values": []}
@@ -76,9 +81,11 @@ def summary(trace: dict[str, Any]) -> str:
         for k in g.get("kernels", {}).get("kernels", []):
             extra = f" · {len(k['source_lines'])} source lines linked to ops" if k["kind"] != "extern" else ""
             out.append(f"  kernel    {k['kind']:<7}{k['name']}  ({', '.join(k['ops'])}){extra}")
-            if names := k.get("launched") or k.get("launched_among"):
-                shared = " (shared with other library calls)" if "launched_among" in k else ""
-                out.append(f"            launched: {', '.join(n[:70] for n in names)}{shared}")
+            if names := k.get("launched"):
+                by = f" (by {k['launched_by']})" if "launched_by" in k else ""
+                out.append(f"            launched{by}: {', '.join(n[:70] for n in names)}")
+            elif note := k.get("launch_note"):
+                out.append(f"            launched: {note}")
         out += _machine_lines(g)
         if check := g.get("provenance_check"):
             if check["status"] == "agree":

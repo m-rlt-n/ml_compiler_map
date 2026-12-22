@@ -13,9 +13,10 @@ from typing import Any
 import attrs
 
 from ml_compiler_map.scrub import Scrubber
-from ml_compiler_map.triton_stages import STAGES, analyze_stage, disassemble_cubin
+from ml_compiler_map.triton_stages import REGISTERS_RE, STAGES, analyze_stage, disassemble_cubin
 
 NVCC_FLAGS = ["-lineinfo", "--keep"]
+_BUILT: dict[str, "CudaBuild"] = {}  # op -> its build; PyTorch aborts if an op library is registered twice
 
 
 @attrs.frozen
@@ -27,7 +28,10 @@ class CudaBuild:
 
 
 def build(op: str, source: Path, build_dir: Path) -> CudaBuild:
-    """Compile and load a .cu file that registers `op` (with TORCH_LIBRARY)."""
+    """Compile and load a .cu file that registers `op` (with TORCH_LIBRARY).
+    In one process an op is built once; later calls return that build."""
+    if op in _BUILT:
+        return _BUILT[op]
     from torch.utils.cpp_extension import load
 
     keep_dir = build_dir / "nvcc"
@@ -40,13 +44,34 @@ def build(op: str, source: Path, build_dir: Path) -> CudaBuild:
         build_directory=str(build_dir),
         is_python_module=False,
     )
-    return CudaBuild(op=op, source=source.resolve(), keep_dir=keep_dir, nvcc_flags=tuple(flags))
+    _BUILT[op] = CudaBuild(op=op, source=source.resolve(), keep_dir=keep_dir, nvcc_flags=tuple(flags))
+    return _BUILT[op]
+
+
+def _kept(keep_dir: Path, stem: str, suffix: str) -> Path | None:
+    """nvcc names kept files by target when it builds for more than one
+    (ln_gelu.sm_75.cubin); for one target, without it (ln_gelu.cubin)."""
+    found = sorted(keep_dir.glob(f"{stem}*.{suffix}"))
+    if len(found) <= 1:
+        return found[0] if found else None
+    arch = _device_arch()
+    preferred = [f for f in found if arch and arch in f.name]
+    return preferred[0] if preferred else None
+
+
+def _device_arch() -> str | None:
+    import torch
+
+    if not torch.cuda.is_available():
+        return None
+    major, minor = torch.cuda.get_device_capability()
+    return f"{major}{minor}"
 
 
 def analyze_build(cuda_build: CudaBuild, scrub: Scrubber) -> dict[str, Any]:
     """PTX and SASS of the kept build, each line attributed to a line of the .cu file."""
     stem = cuda_build.source.stem
-    files = {"ptx": cuda_build.keep_dir / f"{stem}.ptx", "cubin": cuda_build.keep_dir / f"{stem}.cubin"}
+    files = {suffix: _kept(cuda_build.keep_dir, stem, suffix) for suffix in ("ptx", "cubin")}
     out: dict[str, Any] = {
         "kind": "cuda",
         "source": {"path": scrub.path(cuda_build.source), "text": cuda_build.source.read_text(encoding="utf-8")},
@@ -57,11 +82,14 @@ def analyze_build(cuda_build: CudaBuild, scrub: Scrubber) -> dict[str, Any]:
     for stage in ("ptx", "sass"):
         suffix, read, unit = STAGES[stage]
         path = files[suffix]
-        if not path.exists():
-            out["stages"][stage] = {"status": f"nvcc left no {path.name} in {scrub.path(cuda_build.keep_dir)}"}
+        if path is None:
+            kept = ", ".join(sorted(f.name for f in cuda_build.keep_dir.iterdir())) or "nothing"
+            out["stages"][stage] = {"status": f"no single .{suffix} for this GPU among nvcc's kept files: {kept}"}
             continue
         text = disassemble_cubin(path) if stage == "sass" else path.read_text(encoding="utf-8")
         result = analyze_stage(text, read, str(cuda_build.source))
-        out["stages"][stage] = {"status": "ok", "unit": unit, "text": scrub.text(text), **result}
+        out["stages"][stage] = {"status": "ok", "unit": unit, "file": path.name, "text": scrub.text(text), **result}
+        if stage == "sass" and (m := REGISTERS_RE.search(text)):
+            out["registers_per_thread"] = int(m.group(1))
     out["status"] = "ok" if all(s.get("status") == "ok" for s in out["stages"].values()) else "partial"
     return out

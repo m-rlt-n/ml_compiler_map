@@ -159,6 +159,11 @@ def validate(trace: dict[str, Any]) -> list[str]:
     _check_python(err, py)
     py_ids = {v["id"] for v in py["values"]}
     for gi, g in enumerate(trace.get("graphs", [])):
+        missing = [level for level in ("fx", "aten", "inductor", "kernels") if level not in g]
+        if missing:
+            err(f"graph {gi}: missing levels {', '.join(missing)} (see meta.warnings for why)")
+        if "fx" not in g:
+            continue
         fx_ids = {n["id"] for n in g["fx"]["nodes"]}
         if gi == 0:
             for v in py["values"]:

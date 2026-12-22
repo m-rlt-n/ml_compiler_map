@@ -55,7 +55,10 @@ def _operation(s: Any) -> dict[str, Any]:
         info["extern_kernel"] = str(kernel)
     group = getattr(s, "group", None)
     if group is not None and len(group) == 2:
-        info["iteration"] = [[dim(d) for d in part] for part in group[1]]
+        # CPU: ((sizes...), (reduction sizes...)); GPU: (numel, reduction numel)
+        info["iteration"] = [
+            [dim(d) for d in part] if isinstance(part, tuple | list) else dim(part) for part in group[1]
+        ]
     return info
 
 

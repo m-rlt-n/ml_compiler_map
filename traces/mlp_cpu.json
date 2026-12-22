@@ -1,9 +1,9 @@
 {
- "schema": "compile-stack-trace",
+ "schema": "ml-compiler-map-trace",
  "version": 0,
  "meta": {
-  "created": "2026-12-22T03:41:04Z",
-  "tool": "compile-stack 0.2.0",
+  "created": "2026-12-22T04:43:38Z",
+  "tool": "ml-compiler-map 0.2.0",
   "torch": "2.16.0",
   "python": "3.12.15",
   "platform": "macOS-15.3.2-arm64-arm-64bit",
@@ -45,18 +45,22 @@
    "Kernel.set_current_node": "installed",
    "IndentedBuffer.writeline": "installed",
    "CppScheduling.define_kernel": "installed",
+   "TritonScheduling.define_kernel": "installed",
+   "triton.knobs.compilation.listener": "skipped: ModuleNotFoundError: No module named 'triton'",
    "PyCodeCache.load_by_key_path": "installed",
    "CppPythonBindingsCodeCache._load_library_inner": "installed",
    "cpp_builder._run_compile_cmd": "installed",
    "debug.dump_inductor_provenance_info": "installed"
   },
-  "warnings": []
+  "warnings": [
+   "hook triton.knobs.compilation.listener not installed (No module named 'triton'); that part of the trace will be missing"
+  ]
  },
  "python": {
   "files": [
    {
     "path": "mlp.py",
-    "text": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass MLPBlock(nn.Module):\n    def __init__(self, d=512, hidden=2048):\n        super().__init__()\n        self.fc1 = nn.Linear(d, hidden)\n        self.norm = nn.LayerNorm(hidden)\n        self.fc2 = nn.Linear(hidden, d)\n\n    def forward(self, x):\n        h = self.fc1(x)\n        h = self.norm(h)\n        h = F.gelu(h)\n        return self.fc2(h)\n\n\nif __name__ == \"__main__\":\n    from pathlib import Path\n\n    from compile_stack.capture import capture\n    from compile_stack.report import summary\n\n    torch.manual_seed(0)\n    out = Path(__file__).resolve().parent.parent / \"traces\" / \"mlp_cpu.json\"\n    trace = capture(MLPBlock(), torch.randn(64, 512), out=out)\n    print(summary(trace))\n    print(f\"\\nwrote {out}\")\n"
+    "text": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass MLPBlock(nn.Module):\n    def __init__(self, d=512, hidden=2048):\n        super().__init__()\n        self.fc1 = nn.Linear(d, hidden)\n        self.norm = nn.LayerNorm(hidden)\n        self.fc2 = nn.Linear(hidden, d)\n\n    def forward(self, x):\n        h = self.fc1(x)\n        h = self.norm(h)\n        h = F.gelu(h)\n        return self.fc2(h)\n\n\nif __name__ == \"__main__\":\n    from pathlib import Path\n\n    from ml_compiler_map.capture import capture\n    from ml_compiler_map.report import summary\n\n    torch.manual_seed(0)\n    out = Path(__file__).resolve().parent.parent / \"traces\" / \"mlp_cpu.json\"\n    trace = capture(MLPBlock(), torch.randn(64, 512), out=out)\n    print(summary(trace))\n    print(f\"\\nwrote {out}\")\n"
    }
   ],
   "values": [
@@ -3250,8 +3254,8 @@
         }
        },
        {
-        "name": "auto c10::detail::torchCheckMsgImpl<char [40], char [3], char [115], char [2], int, char [3], char [18]>(char const*, char const (&) [40], char const (&) [3], char const (&) [115], char const (&) [2], int const&, char const (&) [3], char const (&) [18])",
-        "symbol": "_ZN3c106detail17torchCheckMsgImplIJA40_cA3_cA115_cA2_ciS3_A18_cEEEDaPKcDpRKT_",
+        "name": "auto c10::detail::torchCheckMsgImpl<char [40], char [3], char [127], char [2], int, char [3], char [18]>(char const*, char const (&) [40], char const (&) [3], char const (&) [127], char const (&) [2], int const&, char const (&) [3], char const (&) [18])",
+        "symbol": "_ZN3c106detail17torchCheckMsgImplIJA40_cA3_cA127_cA2_ciS3_A18_cEEEDaPKcDpRKT_",
         "role": "helper",
         "instructions": 18,
         "by_kind": {
@@ -3733,7 +3737,7 @@
          },
          {
           "a": "900",
-          "t": "add x4, x4, #0x21c",
+          "t": "add x4, x4, #0x228",
           "line": 87,
           "kind": "kernel"
          },
@@ -3769,7 +3773,7 @@
          },
          {
           "a": "918",
-          "t": "add x7, x7, #0x21e",
+          "t": "add x7, x7, #0x22a",
           "line": 87,
           "kind": "kernel"
          },
@@ -3781,7 +3785,7 @@
          },
          {
           "a": "920",
-          "t": "bl 0x1af0 <__ZN3c106detail17torchCheckMsgImplIJA40_cA3_cA115_cA2_ciS3_A18_cEEEDaPKcDpRKT_>",
+          "t": "bl 0x1af0 <__ZN3c106detail17torchCheckMsgImplIJA40_cA3_cA127_cA2_ciS3_A18_cEEEDaPKcDpRKT_>",
           "line": 87,
           "kind": "kernel"
          },
@@ -10908,7 +10912,7 @@
         ]
        },
        {
-        "fn": "auto c10::detail::torchCheckMsgImpl<char [40], char [3], char [115], char [2], int, char [3], char [18]>(char const*, char const (&) [40], char const (&) [3], char const (&) [115], char const (&) [2], int const&, char const (&) [3], char const (&) [18])",
+        "fn": "auto c10::detail::torchCheckMsgImpl<char [40], char [3], char [127], char [2], int, char [3], char [18]>(char const*, char const (&) [40], char const (&) [3], char const (&) [127], char const (&) [2], int const&, char const (&) [3], char const (&) [18])",
         "rows": [
          {
           "a": "1af0",
@@ -13695,7 +13699,7 @@
          },
          {
           "a": "2118",
-          "t": "add x0, x0, #0x230",
+          "t": "add x0, x0, #0x23c",
           "line": null,
           "kind": "header",
           "from": "string:2234"
@@ -15326,9 +15330,10 @@
        "other_functions": 553
       },
       "attribution": "debug line info in the loaded library's .dSYM",
+      "kind": "cpp",
       "kernel": "k:cpp_fused_gelu_native_layer_norm_0",
-      "binary": "<cache>/cbed726pe3d23e2smkpqp63jmnognyzzbxfvust2iqr67ogyszap.main.so",
-      "compile_command": "clang++ <cache>/cbed726pe3d23e2smkpqp63jmnognyzzbxfvust2iqr67ogyszap.main.cpp -D TORCH_INDUCTOR_CPP_WRAPPER -D STANDALONE_TORCH_HEADER -D TORCH_INDUCTOR_PRECOMPILE_HEADERS -D  C10_USING_CUSTOM_GENERATED_MACROS -D CPU_CAPABILITY_NEON -D AT_BUILD_ARM_VEC256_WITH_SLEEF  -O3 -DNDEBUG -fno-omit-frame-pointer -gline-tables-only -fno-trapping-math -funsafe-math-optimizations -ffinite-math-only -fno-signed-zeros -fno-finite-math-only -fno-unsafe-math-optimizations -fmath-errno -ffp-contract=off -shared -fPIC -undefined dynamic_lookup -Wall -std=c++20 -Wno-unused-variable -Wno-unknown-pragmas -Werror=ignored-optimization-argument -Xclang -fopenmp  -include <cache>/cjt3iz72n3bxbcpyhnp3jixay5ws5nbh3mqa6vfc4wntyldppvs7.h -I~/.local/share/uv/python/cpython-3.12.15-macos-aarch64-none/include/python3.12 -Itorch/include -Itorch/include/torch/csrc/api/include -I/opt/homebrew/opt/libomp/include    -o <cache>/cbed726pe3d23e2smkpqp63jmnognyzzbxfvust2iqr67ogyszap.main.so  -lomp  -L~/.local/share/uv/python/cpython-3.12.15-macos-aarch64-none/lib -Ltorch/lib -L/opt/homebrew/opt/libomp/lib "
+      "binary": "<cache>/cuib6map3zn4oubtygosytaq74brv4rl4ps2vbnqqie5sgo6xaqr.main.so",
+      "compile_command": "clang++ <cache>/cuib6map3zn4oubtygosytaq74brv4rl4ps2vbnqqie5sgo6xaqr.main.cpp -D TORCH_INDUCTOR_CPP_WRAPPER -D STANDALONE_TORCH_HEADER -D TORCH_INDUCTOR_PRECOMPILE_HEADERS -D  C10_USING_CUSTOM_GENERATED_MACROS -D CPU_CAPABILITY_NEON -D AT_BUILD_ARM_VEC256_WITH_SLEEF  -O3 -DNDEBUG -fno-omit-frame-pointer -gline-tables-only -fno-trapping-math -funsafe-math-optimizations -ffinite-math-only -fno-signed-zeros -fno-finite-math-only -fno-unsafe-math-optimizations -fmath-errno -ffp-contract=off -shared -fPIC -undefined dynamic_lookup -Wall -std=c++20 -Wno-unused-variable -Wno-unknown-pragmas -Werror=ignored-optimization-argument -Xclang -fopenmp  -include <cache>/ch2rrmy4hftzwmazhuq6ceit2bsgssrjabgq22xt4c6tvab2gdav.h -I~/.local/share/uv/python/cpython-3.12.15-macos-aarch64-none/include/python3.12 -Itorch/include -Itorch/include/torch/csrc/api/include -I/opt/homebrew/opt/libomp/include    -o <cache>/cuib6map3zn4oubtygosytaq74brv4rl4ps2vbnqqie5sgo6xaqr.main.so  -lomp  -L~/.local/share/uv/python/cpython-3.12.15-macos-aarch64-none/lib -Ltorch/lib -L/opt/homebrew/opt/libomp/lib "
      }
     ]
    },

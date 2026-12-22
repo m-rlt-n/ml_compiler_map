@@ -207,7 +207,11 @@ def _triton_define_kernel_hook(p: _Patcher, name: str) -> None:
 
 def _triton_listener_hook(p: _Patcher, name: str) -> None:
     """Every Triton compile: its hash and the files of each stage (Triton's own listener)."""
-    from triton import knobs
+    try:
+        from triton import knobs
+    except ImportError:  # no Triton here (macOS): nothing to record, and nothing missing
+        p.rec.hooks[name] = "not applicable: Triton is not installed"
+        return
 
     compiles = p.rec.triton_compiles
     previous = knobs.compilation.listener

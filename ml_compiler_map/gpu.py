@@ -2,9 +2,12 @@
 (from torch.profiler), and the inside of each Triton kernel that ran."""
 
 import re
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+import attrs
 
 from ml_compiler_map.machine import kernel_span
 from ml_compiler_map.scrub import Scrubber
@@ -32,49 +35,72 @@ def device_info(example_inputs: Sequence[Any]) -> dict[str, Any]:
     }
 
 
-def profile_launches(fn: Callable[..., Any], example_inputs: Sequence[Any]) -> list[str]:
-    """Names of the GPU kernels (and memsets/copies) one run launches, in launch order."""
+@attrs.frozen
+class Profile:
+    """One profiled run of the compiled model."""
+
+    launches: tuple[str, ...]  # every GPU event (kernels, memsets, copies) in start order
+    by_op: tuple[tuple[str, tuple[str, ...]], ...]  # (CPU op, the GPU work it launched), in start order
+
+
+def profile_launches(fn: Callable[..., Any], example_inputs: Sequence[Any]) -> Profile:
+    """The profiler links each GPU kernel to the CPU-side op that launched it
+    (by correlation id) and lists it on that op."""
     import torch
+    from torch.autograd import DeviceType
     from torch.profiler import ProfilerActivity, profile
 
     with torch.no_grad(), profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
         fn(*example_inputs)
         torch.cuda.synchronize()
-    device_events = [e for e in prof.events() if e.device_type == torch.autograd.DeviceType.CUDA]
-    return [e.name for e in sorted(device_events, key=lambda e: e.time_range.start)]
+    events = sorted(prof.events(), key=lambda e: e.time_range.start)
+    return Profile(
+        launches=tuple(e.name for e in events if e.device_type == DeviceType.CUDA),
+        by_op=tuple(
+            (e.name, tuple(k.name for k in e.kernels))
+            for e in events
+            if e.device_type == DeviceType.CPU and e.kernels and not getattr(e, "is_legacy", False)
+        ),
+    )
 
 
-def attach_launches(kernels: list[dict[str, Any]], launches: list[str]) -> None:
-    """Match profiled launches to the wrapper's calls by launch order.
+def profiler_op(function: str) -> str:
+    """The op the profiler names for a library call:
+    extern_kernels.addmm -> aten::addmm, torch.ops.mylib.ln_gelu.default -> mylib::ln_gelu"""
+    if function.startswith("extern_kernels."):
+        return "aten::" + function.removeprefix("extern_kernels.")
+    return "::".join(function.removeprefix("torch.ops.").split(".")[:2])
 
-    A generated kernel launches under its own name, which anchors the order;
-    the launches between two anchors belong to the library calls between them.
-    When more than one library call sits between two anchors, which launch is
-    whose is not known, and is recorded as such."""
-    calls = sorted(((line, k) for k in kernels for line in k["call_lines"]), key=lambda c: c[0])
-    pos, pending = 0, []
 
-    def give(names: list[str]) -> None:
-        if len(pending) == 1:
-            pending[0].setdefault("launched", []).extend(names)
-        elif pending and names:
-            for k in pending:
-                k["launched_among"] = names  # shared by several library calls; split unknown
-        pending.clear()
-
+def attach_launches(kernels: list[dict[str, Any]], prof: Profile) -> list[str]:
+    """Give each call the GPU work it launched. A library call's work is what its
+    op launched (the n-th aten::addmm call gets the n-th aten::addmm op's
+    kernels); a Triton kernel launches under its own name. Returns the launches
+    no call accounts for."""
+    queues: dict[str, deque[tuple[str, ...]]] = defaultdict(deque)
+    for op, names in prof.by_op:
+        queues[op].append(names)
+    unclaimed = Counter(prof.launches)
+    calls = sorted(((line, kernel) for kernel in kernels for line in kernel["call_lines"]), key=lambda c: c[0])
     for _line, k in calls:
         if k["kind"] == "triton":
-            j = next((i for i in range(pos, len(launches)) if launches[i] == k["name"]), None)
-            if j is None:
-                k["launched"] = []
+            k.setdefault("launched", [])
+            if unclaimed[k["name"]] > 0:
+                k["launched"].append(k["name"])
+                unclaimed[k["name"]] -= 1
+            else:
                 k["launch_note"] = "not found in the profile"
-                continue
-            give(launches[pos:j])
-            k.setdefault("launched", []).append(launches[j])
-            pos = j + 1
-        else:
-            pending.append(k)
-    give(launches[pos:])
+        elif k["kind"] == "extern":
+            op = profiler_op(k["name"])
+            k.setdefault("launched", [])
+            if queues[op]:
+                names = queues[op].popleft()
+                k["launched"].extend(names)
+                k["launched_by"] = op
+                unclaimed.subtract(names)
+            else:
+                k["launch_note"] = f"no {op} op with GPU work in the profile"
+    return sorted(name for name, n in unclaimed.items() for _ in range(n) if n > 0)
 
 
 def _chosen_compile(

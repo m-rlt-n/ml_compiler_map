@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 torch = pytest.importorskip("torch")
-cpp_extension = pytest.importorskip("torch.utils.cpp_extension")
 
 from ml_compiler_map.cuda_ops import CudaBuild, analyze_build, build  # noqa: E402
 from ml_compiler_map.scrub import Scrubber  # noqa: E402
@@ -17,7 +16,8 @@ SOURCE = Path(__file__).parents[2] / "examples" / "ln_gelu.cu"
 
 @pytest.fixture(scope="module")
 def kept(tmp_path_factory: pytest.TempPathFactory) -> CudaBuild:
-    home = cpp_extension.CUDA_HOME
+    from torch.utils.cpp_extension import CUDA_HOME as home
+
     if not home or not (Path(home) / "bin" / "nvcc").exists():
         pytest.skip("needs a CUDA toolkit (CUDA_HOME with bin/nvcc)")
     if not torch.cuda.is_available():
@@ -43,3 +43,13 @@ def test_ptx_and_sass_are_attributed_to_the_cu_file(kept: CudaBuild) -> None:
         assert stage["by_line"][erf] > 50  # erff is a long polynomial
         assert stage["by_line"][mean] > 5  # block_sum, inlined at its call
     assert res["source"]["path"] == "ln_gelu.cu"
+
+
+def test_kept_files_named_by_target(tmp_path: Path) -> None:
+    """Built for more than one target, nvcc names the cubin by target (as on Colab)."""
+    from ml_compiler_map.cuda_ops import _kept
+
+    for name in ("ln_gelu.ptx", "ln_gelu.sm_75.cubin", "ln_gelu.cudafe1.cpp"):
+        (tmp_path / name).write_text("")
+    assert _kept(tmp_path, "ln_gelu", "cubin") == tmp_path / "ln_gelu.sm_75.cubin"
+    assert _kept(tmp_path, "ln_gelu", "ptx") == tmp_path / "ln_gelu.ptx"

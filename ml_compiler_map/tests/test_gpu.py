@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from ml_compiler_map.gpu import attach_launches, triton_machine
+from ml_compiler_map.gpu import Profile, attach_launches, profiler_op, triton_machine
 from ml_compiler_map.scrub import Scrubber
 
 
@@ -15,18 +15,34 @@ def _kernel(name: str, kind: str, line: int) -> dict[str, Any]:
     return {"id": f"k:{name}", "name": name, "kind": kind, "call_lines": [line]}
 
 
-def test_launches_between_triton_kernels_go_to_the_library_call_between() -> None:
-    a, t, b = _kernel("op0", "extern", 10), _kernel("triton_per_fused_0", "triton", 20), _kernel("op6", "extern", 30)
-    attach_launches([a, t, b], ["sm75_xmma_gemm_a", "triton_per_fused_0", "sm75_xmma_gemm_b"])
-    assert a["launched"] == ["sm75_xmma_gemm_a"]
-    assert t["launched"] == ["triton_per_fused_0"]
-    assert b["launched"] == ["sm75_xmma_gemm_b"]
+def test_library_calls_get_what_their_op_launched() -> None:
+    """The CUDA-op run on a T4: no Triton kernel to anchor launch order, so each
+    library call takes the kernels its own op launched, in call order."""
+    a = _kernel("extern_kernels.addmm", "extern", 10)
+    op = _kernel("torch.ops.mylib.ln_gelu.default", "extern", 20)
+    b = _kernel("extern_kernels.addmm", "extern", 30)
+    gemm = ("Memset (Device)", "volta_sgemm_128x64_tn")
+    prof = Profile(
+        launches=(*gemm, "ln_gelu_kernel", *gemm),
+        by_op=(("aten::addmm", gemm), ("mylib::ln_gelu", ("ln_gelu_kernel",)), ("aten::addmm", gemm)),
+    )
+    assert attach_launches([b, op, a], prof) == []
+    assert a["launched"] == list(gemm) and a["launched_by"] == "aten::addmm"
+    assert op["launched"] == ["ln_gelu_kernel"] and op["launched_by"] == "mylib::ln_gelu"
+    assert b["launched"] == list(gemm)
 
 
-def test_two_library_calls_in_a_row_share_their_launches() -> None:
-    a, b = _kernel("op0", "extern", 10), _kernel("op1", "extern", 20)
-    attach_launches([a, b], ["gemm_1", "gemm_2"])
-    assert "launched" not in a and a["launched_among"] == ["gemm_1", "gemm_2"] == b["launched_among"]
+def test_triton_kernels_launch_under_their_own_name() -> None:
+    t = _kernel("triton_per_fused_0", "triton", 20)
+    m = _kernel("extern_kernels.mm", "extern", 10)
+    prof = Profile(launches=("gemm", "triton_per_fused_0", "stray"), by_op=(("aten::mm", ("gemm",)),))
+    assert attach_launches([t, m], prof) == ["stray"]
+    assert t["launched"] == ["triton_per_fused_0"] and m["launched"] == ["gemm"]
+
+
+def test_profiler_op_names() -> None:
+    assert profiler_op("extern_kernels.addmm") == "aten::addmm"
+    assert profiler_op("torch.ops.mylib.ln_gelu.default") == "mylib::ln_gelu"
 
 
 KERNEL_SOURCE = """
