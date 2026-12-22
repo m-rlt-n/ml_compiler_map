@@ -1,0 +1,2344 @@
+{
+ "schema": "ml-compiler-map-trace",
+ "version": 0,
+ "meta": {
+  "created": "2026-12-22T05:40:11Z",
+  "tool": "ml-compiler-map 0.2.0",
+  "torch": "2.16.0+cu132",
+  "python": "3.13.18",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "compute_capability": "7.5",
+  "sm_count": 40,
+  "cuda": "13.2",
+  "triton": "3.9.0",
+  "threads": 1,
+  "blas": "mkl",
+  "compiler": null,
+  "compile": {
+   "backend": "inductor",
+   "mode": "default",
+   "dynamic": false,
+   "grad": false
+  },
+  "capture_config": {
+   "compile_threads": 1,
+   "force_disable_caches": true,
+   "fx_graph_cache": false,
+   "trace.provenance_tracking_level": 1
+  },
+  "inputs": [
+   {
+    "shape": [
+     64,
+     512
+    ],
+    "stride": [
+     512,
+     1
+    ],
+    "dtype": "float32",
+    "device": "cuda:0"
+   }
+  ],
+  "max_abs_diff_vs_eager": 0.0,
+  "hooks": {
+   "Scheduler.codegen": "installed",
+   "Kernel.set_current_node": "installed",
+   "IndentedBuffer.writeline": "installed",
+   "CppScheduling.define_kernel": "installed",
+   "TritonScheduling.define_kernel": "installed",
+   "triton.knobs.compilation.listener": "installed",
+   "PyCodeCache.load_by_key_path": "installed",
+   "CppPythonBindingsCodeCache._load_library_inner": "installed",
+   "cpp_builder._run_compile_cmd": "installed",
+   "debug.dump_inductor_provenance_info": "installed"
+  },
+  "warnings": []
+ },
+ "python": {
+  "files": [
+   {
+    "path": "mlp_cuda.py",
+    "text": "import torch\nimport torch.nn as nn\n\n\nclass MLPBlockCUDA(nn.Module):\n    \"\"\"The MLP block, with LayerNorm + GELU done by a hand-written CUDA kernel (ln_gelu.cu).\"\"\"\n\n    def __init__(self, d=512, hidden=2048):\n        super().__init__()\n        self.fc1 = nn.Linear(d, hidden)\n        self.norm = nn.LayerNorm(hidden)\n        self.fc2 = nn.Linear(hidden, d)\n\n    def forward(self, x):\n        h = self.fc1(x)\n        h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)\n        return self.fc2(h)\n"
+   }
+  ],
+  "values": [
+   {
+    "id": "py:mlp_cuda.py:14",
+    "file": "mlp_cuda.py",
+    "line": 14,
+    "code": "def forward(self, x):",
+    "fx": [
+     "fx:l_self_modules_fc1_parameters_weight_",
+     "fx:l_self_modules_fc1_parameters_bias_",
+     "fx:l_x_",
+     "fx:l_self_modules_norm_parameters_weight_",
+     "fx:l_self_modules_norm_parameters_bias_",
+     "fx:l_self_modules_fc2_parameters_weight_",
+     "fx:l_self_modules_fc2_parameters_bias_"
+    ],
+    "kind": "input",
+    "tensor": {
+     "shape": [
+      512
+     ],
+     "stride": [
+      1
+     ],
+     "dtype": "float32",
+     "device": "cuda:0"
+    }
+   },
+   {
+    "id": "py:mlp_cuda.py:15",
+    "file": "mlp_cuda.py",
+    "line": 15,
+    "code": "h = self.fc1(x)",
+    "fx": [
+     "fx:h"
+    ],
+    "kind": "computed",
+    "tensor": {
+     "shape": [
+      64,
+      2048
+     ],
+     "stride": [
+      2048,
+      1
+     ],
+     "dtype": "float32",
+     "device": "cuda:0"
+    }
+   },
+   {
+    "id": "py:mlp_cuda.py:16",
+    "file": "mlp_cuda.py",
+    "line": 16,
+    "code": "h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)",
+    "fx": [
+     "fx:h_1"
+    ],
+    "kind": "computed",
+    "tensor": {
+     "shape": [
+      64,
+      2048
+     ],
+     "stride": [
+      2048,
+      1
+     ],
+     "dtype": "float32",
+     "device": "cuda:0"
+    }
+   },
+   {
+    "id": "py:mlp_cuda.py:17",
+    "file": "mlp_cuda.py",
+    "line": 17,
+    "code": "return self.fc2(h)",
+    "fx": [
+     "fx:linear_1"
+    ],
+    "kind": "computed",
+    "tensor": {
+     "shape": [
+      64,
+      512
+     ],
+     "stride": [
+      512,
+      1
+     ],
+     "dtype": "float32",
+     "device": "cuda:0"
+    }
+   }
+  ]
+ },
+ "graphs": [
+  {
+   "fx": {
+    "code": "class GraphModule(torch.nn.Module):\n    def forward(self, L_self_modules_fc1_parameters_weight_: \"f32[2048, 512]\", L_self_modules_fc1_parameters_bias_: \"f32[2048]\", L_x_: \"f32[64, 512]\", L_self_modules_norm_parameters_weight_: \"f32[2048]\", L_self_modules_norm_parameters_bias_: \"f32[2048]\", L_self_modules_fc2_parameters_weight_: \"f32[512, 2048]\", L_self_modules_fc2_parameters_bias_: \"f32[512]\"):\n        l_self_modules_fc1_parameters_weight_ = L_self_modules_fc1_parameters_weight_\n        l_self_modules_fc1_parameters_bias_ = L_self_modules_fc1_parameters_bias_\n        l_x_ = L_x_\n        l_self_modules_norm_parameters_weight_ = L_self_modules_norm_parameters_weight_\n        l_self_modules_norm_parameters_bias_ = L_self_modules_norm_parameters_bias_\n        l_self_modules_fc2_parameters_weight_ = L_self_modules_fc2_parameters_weight_\n        l_self_modules_fc2_parameters_bias_ = L_self_modules_fc2_parameters_bias_\n\n        # File: mlp_cuda.py:15 in forward, code: h = self.fc1(x)\n        h: \"f32[64, 2048]\" = torch._C._nn.linear(l_x_, l_self_modules_fc1_parameters_weight_, l_self_modules_fc1_parameters_bias_);  l_x_ = l_self_modules_fc1_parameters_weight_ = l_self_modules_fc1_parameters_bias_ = None\n\n        # File: mlp_cuda.py:16 in forward, code: h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)\n        h_1: \"f32[64, 2048]\" = torch.ops.mylib.ln_gelu(h, l_self_modules_norm_parameters_weight_, l_self_modules_norm_parameters_bias_);  h = l_self_modules_norm_parameters_weight_ = l_self_modules_norm_parameters_bias_ = None\n\n        # File: mlp_cuda.py:17 in forward, code: return self.fc2(h)\n        linear_1: \"f32[64, 512]\" = torch._C._nn.linear(h_1, l_self_modules_fc2_parameters_weight_, l_self_modules_fc2_parameters_bias_);  h_1 = l_self_modules_fc2_parameters_weight_ = l_self_modules_fc2_parameters_bias_ = None\n        return (linear_1,)\n",
+    "nodes": [
+     {
+      "id": "fx:l_self_modules_fc1_parameters_weight_",
+      "name": "l_self_modules_fc1_parameters_weight_",
+      "op": "placeholder",
+      "target": "L_self_modules_fc1_parameters_weight_",
+      "tensor": {
+       "shape": [
+        2048,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:h"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_self_modules_fc1_parameters_bias_",
+      "name": "l_self_modules_fc1_parameters_bias_",
+      "op": "placeholder",
+      "target": "L_self_modules_fc1_parameters_bias_",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:h"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_x_",
+      "name": "l_x_",
+      "op": "placeholder",
+      "target": "L_x_",
+      "tensor": {
+       "shape": [
+        64,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:h"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_self_modules_norm_parameters_weight_",
+      "name": "l_self_modules_norm_parameters_weight_",
+      "op": "placeholder",
+      "target": "L_self_modules_norm_parameters_weight_",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:h_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 16,
+       "code": "h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_self_modules_norm_parameters_bias_",
+      "name": "l_self_modules_norm_parameters_bias_",
+      "op": "placeholder",
+      "target": "L_self_modules_norm_parameters_bias_",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:h_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 16,
+       "code": "h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_self_modules_fc2_parameters_weight_",
+      "name": "l_self_modules_fc2_parameters_weight_",
+      "op": "placeholder",
+      "target": "L_self_modules_fc2_parameters_weight_",
+      "tensor": {
+       "shape": [
+        512,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:linear_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 17,
+       "code": "return self.fc2(h)"
+      },
+      "module": {
+       "path": "L['self'].fc2",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:l_self_modules_fc2_parameters_bias_",
+      "name": "l_self_modules_fc2_parameters_bias_",
+      "op": "placeholder",
+      "target": "L_self_modules_fc2_parameters_bias_",
+      "tensor": {
+       "shape": [
+        512
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "fx:linear_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 17,
+       "code": "return self.fc2(h)"
+      },
+      "module": {
+       "path": "L['self'].fc2",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:14"
+     },
+     {
+      "id": "fx:h",
+      "name": "h",
+      "op": "call_function",
+      "target": "torch._C._nn.linear",
+      "tensor": {
+       "shape": [
+        64,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "fx:l_x_",
+       "fx:l_self_modules_fc1_parameters_weight_",
+       "fx:l_self_modules_fc1_parameters_bias_"
+      ],
+      "users": [
+       "fx:h_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:15"
+     },
+     {
+      "id": "fx:h_1",
+      "name": "h_1",
+      "op": "call_function",
+      "target": "mylib.ln_gelu",
+      "tensor": {
+       "shape": [
+        64,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "fx:h",
+       "fx:l_self_modules_norm_parameters_weight_",
+       "fx:l_self_modules_norm_parameters_bias_"
+      ],
+      "users": [
+       "fx:linear_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 16,
+       "code": "h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)"
+      },
+      "python": "py:mlp_cuda.py:16"
+     },
+     {
+      "id": "fx:linear_1",
+      "name": "linear_1",
+      "op": "call_function",
+      "target": "torch._C._nn.linear",
+      "tensor": {
+       "shape": [
+        64,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "fx:h_1",
+       "fx:l_self_modules_fc2_parameters_weight_",
+       "fx:l_self_modules_fc2_parameters_bias_"
+      ],
+      "users": [
+       "fx:output"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 17,
+       "code": "return self.fc2(h)"
+      },
+      "module": {
+       "path": "L['self'].fc2",
+       "type": "Linear"
+      },
+      "python": "py:mlp_cuda.py:17"
+     },
+     {
+      "id": "fx:output",
+      "name": "output",
+      "op": "output",
+      "target": "output",
+      "tensor": null,
+      "inputs": [
+       "fx:linear_1"
+      ],
+      "users": [],
+      "source": null
+     }
+    ],
+    "lines": {
+     "2": [
+      "fx:l_self_modules_fc1_parameters_weight_",
+      "fx:l_self_modules_fc1_parameters_bias_",
+      "fx:l_x_",
+      "fx:l_self_modules_norm_parameters_weight_",
+      "fx:l_self_modules_norm_parameters_bias_",
+      "fx:l_self_modules_fc2_parameters_weight_",
+      "fx:l_self_modules_fc2_parameters_bias_"
+     ],
+     "3": [
+      "fx:l_self_modules_fc1_parameters_weight_"
+     ],
+     "4": [
+      "fx:l_self_modules_fc1_parameters_bias_"
+     ],
+     "5": [
+      "fx:l_x_"
+     ],
+     "6": [
+      "fx:l_self_modules_norm_parameters_weight_"
+     ],
+     "7": [
+      "fx:l_self_modules_norm_parameters_bias_"
+     ],
+     "8": [
+      "fx:l_self_modules_fc2_parameters_weight_"
+     ],
+     "9": [
+      "fx:l_self_modules_fc2_parameters_bias_"
+     ],
+     "11": [
+      "py:mlp_cuda.py:15"
+     ],
+     "12": [
+      "fx:h"
+     ],
+     "14": [
+      "py:mlp_cuda.py:16"
+     ],
+     "15": [
+      "fx:h_1"
+     ],
+     "17": [
+      "py:mlp_cuda.py:17"
+     ],
+     "18": [
+      "fx:linear_1"
+     ],
+     "19": [
+      "fx:output"
+     ]
+    }
+   },
+   "aten": {
+    "code": "class <lambda>(torch.nn.Module):\n    def forward(self, arg0_1: \"f32[2048, 512]\", arg1_1: \"f32[2048]\", arg2_1: \"f32[64, 512]\", arg3_1: \"f32[2048]\", arg4_1: \"f32[2048]\", arg5_1: \"f32[512, 2048]\", arg6_1: \"f32[512]\"):\n        # File: mlp_cuda.py:15 in forward, code: h = self.fc1(x)\n        permute: \"f32[512, 2048]\" = torch.ops.aten.permute.default(arg0_1, [1, 0]);  arg0_1 = None\n        addmm: \"f32[64, 2048]\" = torch.ops.aten.addmm.default(arg1_1, arg2_1, permute);  arg1_1 = arg2_1 = permute = None\n\n        # File: mlp_cuda.py:16 in forward, code: h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)\n        ln_gelu: \"f32[64, 2048]\" = torch.ops.mylib.ln_gelu.default(addmm, arg3_1, arg4_1);  addmm = arg3_1 = arg4_1 = None\n\n        # File: mlp_cuda.py:17 in forward, code: return self.fc2(h)\n        permute_1: \"f32[2048, 512]\" = torch.ops.aten.permute.default(arg5_1, [1, 0]);  arg5_1 = None\n        addmm_1: \"f32[64, 512]\" = torch.ops.aten.addmm.default(arg6_1, ln_gelu, permute_1);  arg6_1 = ln_gelu = permute_1 = None\n        return (addmm_1,)\n",
+    "nodes": [
+     {
+      "id": "aten:arg0_1",
+      "name": "arg0_1",
+      "op": "placeholder",
+      "target": "arg0_1",
+      "tensor": {
+       "shape": [
+        2048,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:permute"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_fc1_parameters_weight_"
+      ]
+     },
+     {
+      "id": "aten:arg1_1",
+      "name": "arg1_1",
+      "op": "placeholder",
+      "target": "arg1_1",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:addmm"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_fc1_parameters_bias_"
+      ]
+     },
+     {
+      "id": "aten:arg2_1",
+      "name": "arg2_1",
+      "op": "placeholder",
+      "target": "arg2_1",
+      "tensor": {
+       "shape": [
+        64,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:addmm"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_x_"
+      ]
+     },
+     {
+      "id": "aten:arg3_1",
+      "name": "arg3_1",
+      "op": "placeholder",
+      "target": "arg3_1",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:ln_gelu"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_norm_parameters_weight_"
+      ]
+     },
+     {
+      "id": "aten:arg4_1",
+      "name": "arg4_1",
+      "op": "placeholder",
+      "target": "arg4_1",
+      "tensor": {
+       "shape": [
+        2048
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:ln_gelu"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_norm_parameters_bias_"
+      ]
+     },
+     {
+      "id": "aten:arg5_1",
+      "name": "arg5_1",
+      "op": "placeholder",
+      "target": "arg5_1",
+      "tensor": {
+       "shape": [
+        512,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:permute_1"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_fc2_parameters_weight_"
+      ]
+     },
+     {
+      "id": "aten:arg6_1",
+      "name": "arg6_1",
+      "op": "placeholder",
+      "target": "arg6_1",
+      "tensor": {
+       "shape": [
+        512
+       ],
+       "stride": [
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [],
+      "users": [
+       "aten:addmm_1"
+      ],
+      "source": null,
+      "from_fx": [
+       "fx:l_self_modules_fc2_parameters_bias_"
+      ]
+     },
+     {
+      "id": "aten:permute",
+      "name": "permute",
+      "op": "call_function",
+      "target": "aten.permute.default",
+      "tensor": {
+       "shape": [
+        512,
+        2048
+       ],
+       "stride": [
+        1,
+        512
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "aten:arg0_1"
+      ],
+      "users": [
+       "aten:addmm"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "original_aten": "aten.t.default",
+      "from_node": [
+       [
+        "h"
+       ]
+      ],
+      "from_fx": [
+       "fx:h"
+      ]
+     },
+     {
+      "id": "aten:addmm",
+      "name": "addmm",
+      "op": "call_function",
+      "target": "aten.addmm.default",
+      "tensor": {
+       "shape": [
+        64,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "aten:arg1_1",
+       "aten:arg2_1",
+       "aten:permute"
+      ],
+      "users": [
+       "aten:ln_gelu"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 15,
+       "code": "h = self.fc1(x)"
+      },
+      "module": {
+       "path": "L['self'].fc1",
+       "type": "Linear"
+      },
+      "original_aten": "aten.addmm.default",
+      "from_node": [
+       [
+        "h"
+       ]
+      ],
+      "from_fx": [
+       "fx:h"
+      ]
+     },
+     {
+      "id": "aten:ln_gelu",
+      "name": "ln_gelu",
+      "op": "call_function",
+      "target": "mylib.ln_gelu.default",
+      "tensor": {
+       "shape": [
+        64,
+        2048
+       ],
+       "stride": [
+        2048,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "aten:addmm",
+       "aten:arg3_1",
+       "aten:arg4_1"
+      ],
+      "users": [
+       "aten:addmm_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 16,
+       "code": "h = torch.ops.mylib.ln_gelu(h, self.norm.weight, self.norm.bias)"
+      },
+      "original_aten": "mylib.ln_gelu.default",
+      "from_node": [
+       [
+        "h_1"
+       ]
+      ],
+      "from_fx": [
+       "fx:h_1"
+      ]
+     },
+     {
+      "id": "aten:permute_1",
+      "name": "permute_1",
+      "op": "call_function",
+      "target": "aten.permute.default",
+      "tensor": {
+       "shape": [
+        2048,
+        512
+       ],
+       "stride": [
+        1,
+        2048
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "aten:arg5_1"
+      ],
+      "users": [
+       "aten:addmm_1"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 17,
+       "code": "return self.fc2(h)"
+      },
+      "module": {
+       "path": "L['self'].fc2",
+       "type": "Linear"
+      },
+      "original_aten": "aten.t.default",
+      "from_node": [
+       [
+        "linear_1"
+       ]
+      ],
+      "from_fx": [
+       "fx:linear_1"
+      ]
+     },
+     {
+      "id": "aten:addmm_1",
+      "name": "addmm_1",
+      "op": "call_function",
+      "target": "aten.addmm.default",
+      "tensor": {
+       "shape": [
+        64,
+        512
+       ],
+       "stride": [
+        512,
+        1
+       ],
+       "dtype": "float32",
+       "device": "cuda:0"
+      },
+      "inputs": [
+       "aten:arg6_1",
+       "aten:ln_gelu",
+       "aten:permute_1"
+      ],
+      "users": [
+       "aten:output"
+      ],
+      "source": {
+       "file": "mlp_cuda.py",
+       "line": 17,
+       "code": "return self.fc2(h)"
+      },
+      "module": {
+       "path": "L['self'].fc2",
+       "type": "Linear"
+      },
+      "original_aten": "aten.addmm.default",
+      "from_node": [
+       [
+        "linear_1"
+       ]
+      ],
+      "from_fx": [
+       "fx:linear_1"
+      ]
+     },
+     {
+      "id": "aten:output",
+      "name": "output",
+      "op": "output",
+      "target": "output",
+      "tensor": [
+       {
+        "shape": [
+         64,
+         512
+        ],
+        "stride": [
+         512,
+         1
+        ],
+        "dtype": "float32",
+        "device": "cuda:0"
+       }
+      ],
+      "inputs": [
+       "aten:addmm_1"
+      ],
+      "users": [],
+      "source": null
+     }
+    ],
+    "lines": {
+     "2": [
+      "aten:arg0_1",
+      "aten:arg1_1",
+      "aten:arg2_1",
+      "aten:arg3_1",
+      "aten:arg4_1",
+      "aten:arg5_1",
+      "aten:arg6_1"
+     ],
+     "3": [
+      "py:mlp_cuda.py:15"
+     ],
+     "4": [
+      "aten:permute"
+     ],
+     "5": [
+      "aten:addmm"
+     ],
+     "7": [
+      "py:mlp_cuda.py:16"
+     ],
+     "8": [
+      "aten:ln_gelu"
+     ],
+     "10": [
+      "py:mlp_cuda.py:17"
+     ],
+     "11": [
+      "aten:permute_1"
+     ],
+     "12": [
+      "aten:addmm_1"
+     ],
+     "13": [
+      "aten:output"
+     ]
+    }
+   },
+   "notes": [
+    "graph inputs linked by position (counts and shapes match)"
+   ],
+   "inductor": {
+    "text": "op0: ExternKernelSchedulerNode(ExternKernelOut)\nop0.writes = [StarDep(name='buf0', mode=None)]\nop0.unmet_dependencies = []\nop0.met_dependencies = \n    [   StarDep(name='arg0_1', mode=None),\n        StarDep(name='arg1_1', mode=None),\n        StarDep(name='arg2_1', mode=None)]\nop0.min_input_distance = 0\nop0.max_input_distance = 0\nop0.outputs = [\n    buf0: ExternKernelOut\n    buf0.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])\n    buf0.users = [NodeUser(node=ExternKernelSchedulerNode(name='op1'), can_inplace=False, is_weak=False)]\n]\nop0.node.kernel = extern_kernels.addmm\n\n\nop1: ExternKernelSchedulerNode(FallbackKernel)\nop1.writes = [StarDep(name='buf1', mode=None)]\nop1.unmet_dependencies = [StarDep(name='buf0', mode=None)]\nop1.met_dependencies = [StarDep(name='arg3_1', mode=None), StarDep(name='arg4_1', mode=None)]\nop1.min_input_distance = 1\nop1.max_input_distance = 1\nop1.outputs = [\n    buf1: FallbackKernel\n    buf1.layout = FixedLayout('cuda:0', torch.float32, size=[64, 2048], stride=[2048, 1])\n    buf1.users = [NodeUser(node=ExternKernelSchedulerNode(name='op2'), can_inplace=False, is_weak=False)]\n]\nop1.node.kernel = torch.ops.mylib.ln_gelu.default\n\n\nop2: ExternKernelSchedulerNode(ExternKernelOut)\nop2.writes = [StarDep(name='buf2', mode=None)]\nop2.unmet_dependencies = [StarDep(name='buf1', mode=None)]\nop2.met_dependencies = [StarDep(name='arg5_1', mode=None), StarDep(name='arg6_1', mode=None)]\nop2.min_input_distance = 2\nop2.max_input_distance = 2\nop2.outputs = [\n    buf2: ExternKernelOut\n    buf2.layout = FixedLayout('cuda:0', torch.float32, size=[64, 512], stride=[512, 1])\n    buf2.users = [NodeUser(node=OUTPUT, can_inplace=False, is_weak=False)]\n]\nop2.node.kernel = extern_kernels.addmm\n\n",
+    "lines": {
+     "1": [
+      "grp:op0"
+     ],
+     "2": [
+      "grp:op0"
+     ],
+     "3": [
+      "grp:op0"
+     ],
+     "4": [
+      "grp:op0"
+     ],
+     "5": [
+      "grp:op0"
+     ],
+     "6": [
+      "grp:op0"
+     ],
+     "7": [
+      "grp:op0"
+     ],
+     "8": [
+      "grp:op0"
+     ],
+     "9": [
+      "grp:op0"
+     ],
+     "10": [
+      "grp:op0"
+     ],
+     "11": [
+      "grp:op0"
+     ],
+     "12": [
+      "grp:op0"
+     ],
+     "13": [
+      "grp:op0"
+     ],
+     "14": [
+      "grp:op0"
+     ],
+     "15": [
+      "grp:op0"
+     ],
+     "18": [
+      "grp:op1"
+     ],
+     "19": [
+      "grp:op1"
+     ],
+     "20": [
+      "grp:op1"
+     ],
+     "21": [
+      "grp:op1"
+     ],
+     "22": [
+      "grp:op1"
+     ],
+     "23": [
+      "grp:op1"
+     ],
+     "24": [
+      "grp:op1"
+     ],
+     "25": [
+      "grp:op1"
+     ],
+     "26": [
+      "grp:op1"
+     ],
+     "27": [
+      "grp:op1"
+     ],
+     "28": [
+      "grp:op1"
+     ],
+     "29": [
+      "grp:op1"
+     ],
+     "32": [
+      "grp:op2"
+     ],
+     "33": [
+      "grp:op2"
+     ],
+     "34": [
+      "grp:op2"
+     ],
+     "35": [
+      "grp:op2"
+     ],
+     "36": [
+      "grp:op2"
+     ],
+     "37": [
+      "grp:op2"
+     ],
+     "38": [
+      "grp:op2"
+     ],
+     "39": [
+      "grp:op2"
+     ],
+     "40": [
+      "grp:op2"
+     ],
+     "41": [
+      "grp:op2"
+     ],
+     "42": [
+      "grp:op2"
+     ],
+     "43": [
+      "grp:op2"
+     ]
+    },
+    "groups": [
+     {
+      "id": "grp:op0",
+      "name": "op0",
+      "type": "ExternKernelSchedulerNode",
+      "members": [
+       "ind:op0"
+      ],
+      "text_lines": [
+       1,
+       15
+      ]
+     },
+     {
+      "id": "grp:op1",
+      "name": "op1",
+      "type": "ExternKernelSchedulerNode",
+      "members": [
+       "ind:op1"
+      ],
+      "text_lines": [
+       18,
+       29
+      ]
+     },
+     {
+      "id": "grp:op2",
+      "name": "op2",
+      "type": "ExternKernelSchedulerNode",
+      "members": [
+       "ind:op2"
+      ],
+      "text_lines": [
+       32,
+       43
+      ]
+     }
+    ],
+    "ops": [
+     {
+      "id": "ind:op0",
+      "name": "op0",
+      "group": "grp:op0",
+      "type": "ExternKernelSchedulerNode",
+      "ir": "ExternKernelOut",
+      "origins": [
+       "aten:addmm",
+       "aten:permute"
+      ],
+      "origin_node": "aten:addmm",
+      "is_reduction": false,
+      "is_extern": true,
+      "outputs": [
+       "buf:buf0"
+      ],
+      "extern_kernel": "extern_kernels.addmm",
+      "computes": [
+       "aten:addmm"
+      ]
+     },
+     {
+      "id": "ind:op1",
+      "name": "op1",
+      "group": "grp:op1",
+      "type": "ExternKernelSchedulerNode",
+      "ir": "FallbackKernel",
+      "origins": [
+       "aten:ln_gelu"
+      ],
+      "origin_node": "aten:ln_gelu",
+      "is_reduction": false,
+      "is_extern": true,
+      "outputs": [
+       "buf:buf1"
+      ],
+      "extern_kernel": "torch.ops.mylib.ln_gelu.default",
+      "computes": [
+       "aten:ln_gelu"
+      ]
+     },
+     {
+      "id": "ind:op2",
+      "name": "op2",
+      "group": "grp:op2",
+      "type": "ExternKernelSchedulerNode",
+      "ir": "ExternKernelOut",
+      "origins": [
+       "aten:addmm_1",
+       "aten:permute_1"
+      ],
+      "origin_node": "aten:addmm_1",
+      "is_reduction": false,
+      "is_extern": true,
+      "outputs": [
+       "buf:buf2"
+      ],
+      "extern_kernel": "extern_kernels.addmm",
+      "computes": [
+       "aten:addmm_1"
+      ]
+     }
+    ],
+    "buffers": [
+     {
+      "id": "buf:buf0",
+      "name": "buf0",
+      "producer": "ind:op0",
+      "shape": [
+       64,
+       2048
+      ],
+      "stride": [
+       2048,
+       1
+      ],
+      "dtype": "float32",
+      "layout": "FixedLayout",
+      "removed": false,
+      "storage": "allocated",
+      "alloc_line": 30
+     },
+     {
+      "id": "buf:buf1",
+      "name": "buf1",
+      "producer": "ind:op1",
+      "shape": [
+       64,
+       2048
+      ],
+      "stride": [
+       2048,
+       1
+      ],
+      "dtype": "float32",
+      "layout": "FixedLayout",
+      "removed": false,
+      "storage": "not allocated in call()"
+     },
+     {
+      "id": "buf:buf2",
+      "name": "buf2",
+      "producer": "ind:op2",
+      "shape": [
+       64,
+       512
+      ],
+      "stride": [
+       512,
+       1
+      ],
+      "dtype": "float32",
+      "layout": "FixedLayout",
+      "removed": false,
+      "storage": "allocated",
+      "alloc_line": 47
+     }
+    ],
+    "removed_buffers": []
+   },
+   "kernels": {
+    "code": "# AOT ID: ['1_inference']\nimport torch\nfrom torch import device, empty_strided\nfrom torch._inductor.select_algorithm import extern_kernels\nfrom torch._C._dynamo.guards import copy_if_misaligned\nfrom torch._inductor.runtime.runtime_utils import assert_tensor_metadata\n\nassert_size_stride_grouped = torch._C._dynamo.guards.assert_size_stride_grouped\nassert_alignment = torch._C._dynamo.guards.assert_alignment\nempty_strided_cuda = torch._C._dynamo.guards._empty_strided_cuda\nreinterpret_tensor = torch._C._dynamo.guards._reinterpret_tensor\n\nclass Runner:\n    def __init__(self, partitions):\n        self.partitions = partitions\n\n    def recursively_apply_fns(self, fns):\n        new_callables = []\n        for fn, c in zip(fns, self.partitions):\n            new_callables.append(fn(c))\n        self.partitions = new_callables\n\n    def call(self, args):\n        arg0_1, arg1_1, arg2_1, arg3_1, arg4_1, arg5_1, arg6_1 = args\n        args.clear()\n        assert_size_stride_grouped((arg1_1, arg2_1, arg0_1), ((2048, ), (64, 512), (2048, 512)), ((1, ), (512, 1), (512, 1)), 'input')\n        with torch.cuda._DeviceGuard(0):\n            torch.cuda.set_device(0)\n            arg2_1 = copy_if_misaligned(arg2_1)\n            buf0 = empty_strided_cuda((64, 2048), (2048, 1), torch.float32)\n            # Topologically Sorted Source Nodes: [h], Original ATen: [aten.t, aten.addmm]\n            # [Provenance debug handles] extern_kernels.addmm:1\n            extern_kernels.addmm(arg1_1, arg2_1, reinterpret_tensor(arg0_1, (512, 2048), (1, 512), 0), alpha=1, beta=1, out=buf0)\n            del arg0_1\n            del arg1_1\n            del arg2_1\n            assert_size_stride_grouped((arg3_1, arg4_1), ((2048, ), (2048, )), ((1, ), (1, )), 'input')\n            # Topologically Sorted Source Nodes: [h_1], Original ATen: [mylib.ln_gelu]\n            # [Provenance debug handles] torch.ops.mylib.ln_gelu.default:2\n            buf1 = torch.ops.mylib.ln_gelu.default(buf0, arg3_1, arg4_1)\n            assert_tensor_metadata(buf1, (64, 2048), (2048, 1), torch.float32, 'torch.ops.mylib.ln_gelu.default')\n            assert_alignment(buf1, 16, 'torch.ops.mylib.ln_gelu.default')\n            del arg3_1\n            del arg4_1\n            del buf0\n            assert_size_stride_grouped((arg6_1, arg5_1), ((512, ), (512, 2048)), ((1, ), (2048, 1)), 'input')\n            buf2 = empty_strided_cuda((64, 512), (512, 1), torch.float32)\n            # Topologically Sorted Source Nodes: [linear_1], Original ATen: [aten.t, aten.addmm]\n            # [Provenance debug handles] extern_kernels.addmm:3\n            extern_kernels.addmm(arg6_1, buf1, reinterpret_tensor(arg5_1, (2048, 512), (1, 2048), 0), alpha=1, beta=1, out=buf2)\n            del arg5_1\n            del arg6_1\n            del buf1\n        return (buf2, )\n\nrunner = Runner(partitions=[])\ncall = runner.call\nrecursively_apply_fns = runner.recursively_apply_fns\n\n\ndef get_args():\n    from torch._dynamo.testing import rand_strided\n    arg0_1 = rand_strided((2048, 512), (512, 1), device='cuda:0', dtype=torch.float32)\n    arg1_1 = rand_strided((2048, ), (1, ), device='cuda:0', dtype=torch.float32)\n    arg2_1 = rand_strided((64, 512), (512, 1), device='cuda:0', dtype=torch.float32)\n    arg3_1 = rand_strided((2048, ), (1, ), device='cuda:0', dtype=torch.float32)\n    arg4_1 = rand_strided((2048, ), (1, ), device='cuda:0', dtype=torch.float32)\n    arg5_1 = rand_strided((512, 2048), (2048, 1), device='cuda:0', dtype=torch.float32)\n    arg6_1 = rand_strided((512, ), (1, ), device='cuda:0', dtype=torch.float32)\n    return [arg0_1, arg1_1, arg2_1, arg3_1, arg4_1, arg5_1, arg6_1]\n\n\ndef benchmark_compiled_module(args, times=10, repeat=10):\n    from torch._inductor.utils import print_performance\n    fn = lambda: call(list(args))\n    return print_performance(fn, times=times, repeat=repeat, device='cuda')\n\n\nif __name__ == \"__main__\":\n    from torch._inductor.wrapper_benchmark import compiled_module_main\n    args = get_args()\n    compiled_module_main('None', lambda times, repeat: benchmark_compiled_module(args, times=times, repeat=repeat))\n",
+    "lines": {
+     "30": [
+      "buf:buf0"
+     ],
+     "33": [
+      "k:op0"
+     ],
+     "31": [
+      "k:op0"
+     ],
+     "32": [
+      "k:op0"
+     ],
+     "40": [
+      "k:op1"
+     ],
+     "38": [
+      "k:op1"
+     ],
+     "39": [
+      "k:op1"
+     ],
+     "45": [
+      "buf:buf0"
+     ],
+     "47": [
+      "buf:buf2"
+     ],
+     "50": [
+      "k:op2"
+     ],
+     "48": [
+      "k:op2"
+     ],
+     "49": [
+      "k:op2"
+     ],
+     "53": [
+      "buf:buf1"
+     ]
+    },
+    "kernels": [
+     {
+      "id": "k:op0",
+      "name": "extern_kernels.addmm",
+      "kind": "extern",
+      "groups": [
+       "grp:op0"
+      ],
+      "ops": [
+       "ind:op0"
+      ],
+      "call_lines": [
+       33
+      ],
+      "library": "extern_kernels.addmm",
+      "inductor_comment": {
+       "source_nodes": [
+        "h"
+       ],
+       "original_aten": [
+        "aten.t",
+        "aten.addmm"
+       ]
+      },
+      "provenance_handle": "extern_kernels.addmm:1",
+      "launched": [
+       "Memset (Device)",
+       "volta_sgemm_128x64_tn"
+      ],
+      "launched_by": "aten::addmm"
+     },
+     {
+      "id": "k:op1",
+      "name": "torch.ops.mylib.ln_gelu.default",
+      "kind": "extern",
+      "groups": [
+       "grp:op1"
+      ],
+      "ops": [
+       "ind:op1"
+      ],
+      "call_lines": [
+       40
+      ],
+      "library": "torch.ops.mylib.ln_gelu.default",
+      "inductor_comment": {
+       "source_nodes": [
+        "h_1"
+       ],
+       "original_aten": [
+        "mylib.ln_gelu"
+       ]
+      },
+      "provenance_handle": "torch.ops.mylib.ln_gelu.default:2",
+      "launched": [
+       "ln_gelu_kernel(float const*, float const*, float const*, float*)"
+      ],
+      "launched_by": "mylib::ln_gelu"
+     },
+     {
+      "id": "k:op2",
+      "name": "extern_kernels.addmm",
+      "kind": "extern",
+      "groups": [
+       "grp:op2"
+      ],
+      "ops": [
+       "ind:op2"
+      ],
+      "call_lines": [
+       50
+      ],
+      "library": "extern_kernels.addmm",
+      "inductor_comment": {
+       "source_nodes": [
+        "linear_1"
+       ],
+       "original_aten": [
+        "aten.t",
+        "aten.addmm"
+       ]
+      },
+      "provenance_handle": "extern_kernels.addmm:3",
+      "launched": [
+       "Memset (Device)",
+       "volta_sgemm_128x64_tn"
+      ],
+      "launched_by": "aten::addmm"
+     }
+    ],
+    "launches": [
+     "Memset (Device)",
+     "volta_sgemm_128x64_tn",
+     "ln_gelu_kernel(float const*, float const*, float const*, float*)",
+     "Memset (Device)",
+     "volta_sgemm_128x64_tn"
+    ],
+    "unclaimed_launches": [],
+    "launch_source": "torch.profiler: a library call's GPU work is what its op launched (by correlation id); a Triton kernel launches under its own name"
+   },
+   "machine": {
+    "kernels": [
+     {
+      "kind": "cuda",
+      "source": {
+       "path": "ln_gelu.cu",
+       "text": "// LayerNorm over 2048 features, then GELU, fused into one CUDA kernel.\n// One block per row; 256 threads; each thread holds 8 consecutive features.\n#include <ATen/ATen.h>\n#include <ATen/cuda/CUDAContext.h>\n#include <c10/cuda/CUDAException.h>\n#include <torch/library.h>\n\nconstexpr int FEATURES = 2048;\nconstexpr int THREADS = 256;\nconstexpr int PER_THREAD = FEATURES / THREADS;  // 8\n\n// Sum of v over the block: shuffles within each warp, then across warps.\n__device__ float block_sum(float v, float* shared) {\n  for (int offset = 16; offset > 0; offset /= 2) v += __shfl_xor_sync(0xffffffff, v, offset);\n  const int warp = threadIdx.x / 32, lane = threadIdx.x % 32;\n  if (lane == 0) shared[warp] = v;\n  __syncthreads();\n  v = lane < THREADS / 32 ? shared[lane] : 0.f;\n  for (int offset = 4; offset > 0; offset /= 2) v += __shfl_xor_sync(0xffffffff, v, offset);\n  __syncthreads();\n  return v;\n}\n\n__global__ void ln_gelu_kernel(const float* __restrict__ h, const float* __restrict__ w,\n                               const float* __restrict__ b, float* __restrict__ out) {\n  __shared__ float shared[THREADS / 32];\n  const int row = blockIdx.x, c0 = threadIdx.x * PER_THREAD;\n  const float4* src = reinterpret_cast<const float4*>(h + row * FEATURES + c0);\n  const float4 lo = src[0], hi = src[1];\n  const float v[PER_THREAD] = {lo.x, lo.y, lo.z, lo.w, hi.x, hi.y, hi.z, hi.w};\n  float s = 0.f;\n  for (int i = 0; i < PER_THREAD; i++) s += v[i];\n  const float mean = block_sum(s, shared) / FEATURES;\n  float d[PER_THREAD], q = 0.f;\n  for (int i = 0; i < PER_THREAD; i++) { d[i] = v[i] - mean; q += d[i] * d[i]; }\n  const float rstd = rsqrtf(block_sum(q, shared) / FEATURES + 1e-5f);\n  float g[PER_THREAD];\n  for (int i = 0; i < PER_THREAD; i++) {\n    const float y = d[i] * rstd * w[c0 + i] + b[c0 + i];\n    g[i] = 0.5f * y * (1.f + erff(y * 0.70710678f));\n  }\n  float4* dst = reinterpret_cast<float4*>(out + row * FEATURES + c0);\n  dst[0] = make_float4(g[0], g[1], g[2], g[3]);\n  dst[1] = make_float4(g[4], g[5], g[6], g[7]);\n}\n\nat::Tensor ln_gelu_cuda(const at::Tensor& h, const at::Tensor& w, const at::Tensor& b) {\n  TORCH_CHECK(h.is_cuda() && h.dim() == 2 && h.size(1) == FEATURES && h.is_contiguous(),\n              \"ln_gelu expects a contiguous (rows, 2048) CUDA tensor\");\n  auto out = at::empty_like(h);\n  ln_gelu_kernel<<<h.size(0), THREADS, 0, at::cuda::getCurrentCUDAStream()>>>(\n      h.data_ptr<float>(), w.data_ptr<float>(), b.data_ptr<float>(), out.data_ptr<float>());\n  C10_CUDA_KERNEL_LAUNCH_CHECK();\n  return out;\n}\n\nTORCH_LIBRARY(mylib, m) { m.def(\"ln_gelu(Tensor h, Tensor w, Tensor b) -> Tensor\"); }\nTORCH_LIBRARY_IMPL(mylib, CUDA, m) { m.impl(\"ln_gelu\", &ln_gelu_cuda); }\n"
+      },
+      "nvcc_flags": [
+       "-lineinfo",
+       "--keep",
+       "--keep-dir",
+       "build/ln_gelu/nvcc"
+      ],
+      "not_saved": "nvcc's stages before PTX (NVVM IR) are internal to nvcc",
+      "stages": {
+       "ptx": {
+        "status": "ok",
+        "unit": "instructions",
+        "file": "ln_gelu.ptx",
+        "text": "//\n// Generated by NVIDIA NVVM Compiler\n//\n// Compiler Build ID: CL-36424714\n// Cuda compilation tools, release 13.0, V13.0.88\n// Based on NVVM 7.0.1\n//\n\n.version 9.0\n.target sm_75\n.address_size 64\n\n\t// .globl\t_Z14ln_gelu_kernelPKfS0_S0_Pf\n// _ZZ14ln_gelu_kernelPKfS0_S0_PfE6shared has been demoted\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo5beginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo3endE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo6cbeginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo4cendE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo6rbeginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo4rendE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo7crbeginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__45__cpo5crendE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__443_GLOBAL__N__d075e8e1_10_ln_gelu_cu_dc53f26b6ignoreE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__419piecewise_constructE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__48in_placeE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std3__420unreachable_sentinelE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4swapE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo9iter_moveE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo5beginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo3endE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo6cbeginE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4cendE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo7advanceE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo9iter_swapE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4nextE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4prevE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4dataE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo5cdataE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo4sizeE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo5ssizeE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b4cuda3std6ranges3__45__cpo8distanceE[1];\n.global .align 1 .b8 _ZN41_INTERNAL_d075e8e1_10_ln_gelu_cu_dc53f26b6thrust23THRUST_300001_SM_750_NS6system6detail10sequential3seqE[1];\n\n.visible .entry _Z14ln_gelu_kernelPKfS0_S0_Pf(\n\t.param .u64 _Z14ln_gelu_kernelPKfS0_S0_Pf_param_0,\n\t.param .u64 _Z14ln_gelu_kernelPKfS0_S0_Pf_param_1,\n\t.param .u64 _Z14ln_gelu_kernelPKfS0_S0_Pf_param_2,\n\t.param .u64 _Z14ln_gelu_kernelPKfS0_S0_Pf_param_3\n)\n{\n\t.reg .pred \t%p<37>;\n\t.reg .f32 \t%f<348>;\n\t.reg .b32 \t%r<64>;\n\t.reg .b64 \t%rd<22>;\n\t.loc\t1 24 0\n\t// demoted variable\n\t.shared .align 4 .b8 _ZZ14ln_gelu_kernelPKfS0_S0_PfE6shared[32];\n\n\tld.param.u64 \t%rd10, [_Z14ln_gelu_kernelPKfS0_S0_Pf_param_0];\n\tld.param.u64 \t%rd8, [_Z14ln_gelu_kernelPKfS0_S0_Pf_param_2];\n\tld.param.u64 \t%rd9, [_Z14ln_gelu_kernelPKfS0_S0_Pf_param_3];\n\t.loc\t1 27 3\n\tmov.u32 \t%r5, %tid.x;\n\tshl.b32 \t%r6, %r5, 3;\n\tmov.u32 \t%r7, %ctaid.x;\n\t.loc\t1 28 3\n\tshl.b32 \t%r8, %r7, 11;\n\tcvt.s64.s32 \t%rd11, %r8;\n\tcvt.s64.s32 \t%rd1, %r6;\n\tadd.s64 \t%rd2, %rd11, %rd1;\n\tcvta.to.global.u64 \t%rd12, %rd10;\n\tshl.b64 \t%rd13, %rd2, 2;\n\tadd.s64 \t%rd14, %rd12, %rd13;\n\t.loc\t1 29 3\n\tld.global.nc.v4.f32 \t{%f71, %f72, %f73, %f74}, [%rd14];\n\tmov.u32 \t%r9, 16;\n\tmov.u32 \t%r10, 1;\n\tmov.u32 \t%r11, 2;\n\tld.global.nc.v4.f32 \t{%f75, %f76, %f77, %f78}, [%rd14+16];\n\t.loc\t1 32 3\n\tadd.f32 \t%f79, %f71, 0f00000000;\n\tadd.f32 \t%f80, %f79, %f72;\n\tadd.f32 \t%f81, %f80, %f73;\n\tadd.f32 \t%f82, %f81, %f74;\n\tadd.f32 \t%f83, %f82, %f75;\n\tadd.f32 \t%f84, %f83, %f76;\n\tadd.f32 \t%f85, %f84, %f77;\n\tadd.f32 \t%f86, %f85, %f78;\n\t.loc\t1 33 3\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r12, %f86;\n\tmov.u32 \t%r13, 31;\n\tmov.u32 \t%r14, -1;\n\tshfl.sync.bfly.b32 \t%r15|%p2, %r12, %r9, %r13, %r14;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f87, %r15;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f88, %f86, %f87;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r16, %f88;\n\tmov.u32 \t%r17, 8;\n\tshfl.sync.bfly.b32 \t%r18|%p3, %r16, %r17, %r13, %r14;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f89, %r18;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f90, %f88, %f89;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r19, %f90;\n\tmov.u32 \t%r20, 4;\n\tshfl.sync.bfly.b32 \t%r21|%p4, %r19, %r20, %r13, %r14;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f91, %r21;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f92, %f90, %f91;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r22, %f92;\n\tshfl.sync.bfly.b32 \t%r23|%p5, %r22, %r11, %r13, %r14;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f93, %r23;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f9, %f92, %f93;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r24, %f9;\n\tshfl.sync.bfly.b32 \t%r1|%p1, %r24, %r10, %r13, %r14;\n\t.loc\t1 15 3, function_name $L__info_string0, inlined_at 1 33 3\n\tand.b32  \t%r2, %r5, 31;\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 33 3\n\tsetp.ne.s32 \t%p6, %r2, 0;\n\t.loc\t1 36 3\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 36 3\n\tshr.u32 \t%r25, %r5, 3;\n\t.loc\t1 15 3, function_name $L__info_string0, inlined_at 1 36 3\n\tand.b32  \t%r26, %r25, 536870908;\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 36 3\n\tmov.u32 \t%r27, _ZZ14ln_gelu_kernelPKfS0_S0_PfE6shared;\n\tadd.s32 \t%r3, %r27, %r26;\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 33 3\n\t@%p6 bra \t$L__BB0_2;\n\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f94, %r1;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f95, %f9, %f94;\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 33 3\n\tst.shared.f32 \t[%r3], %f95;\n\n$L__BB0_2:\n\t.loc\t1 17 3, function_name $L__info_string0, inlined_at 1 33 3\n\tbar.sync \t0;\n\t.loc\t1 18 3, function_name $L__info_string0, inlined_at 1 36 3\n\tshl.b32 \t%r28, %r2, 2;\n\tadd.s32 \t%r4, %r27, %r28;\n\t.loc\t1 18 3, function_name $L__info_string0, inlined_at 1 33 3\n\tsetp.gt.u32 \t%p7, %r2, 7;\n\tmov.f32 \t%f338, 0f00000000;\n\t@%p7 bra \t$L__BB0_4;\n\n\tld.shared.f32 \t%f338, [%r4];\n\n$L__BB0_4:\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 33 3\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r30, %f338;\n\tmov.u32 \t%r31, 31;\n\tmov.u32 \t%r32, 4;\n\tmov.u32 \t%r33, -1;\n\tshfl.sync.bfly.b32 \t%r34|%p8, %r30, %r32, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f97, %r34;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f98, %f338, %f97;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r35, %f98;\n\tmov.u32 \t%r36, 2;\n\tshfl.sync.bfly.b32 \t%r37|%p9, %r35, %r36, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f99, %r37;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f100, %f98, %f99;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r38, %f100;\n\tmov.u32 \t%r39, 1;\n\tshfl.sync.bfly.b32 \t%r40|%p10, %r38, %r39, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f101, %r40;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 33 3\n\tadd.f32 \t%f102, %f100, %f101;\n\t.loc\t1 20 3, function_name $L__info_string0, inlined_at 1 33 3\n\tbar.sync \t0;\n\t.loc\t1 33 3\n\tmul.f32 \t%f103, %f102, 0f3A000000;\n\t.loc\t1 35 3\n\tsub.f32 \t%f12, %f71, %f103;\n\tfma.rn.f32 \t%f104, %f12, %f12, 0f00000000;\n\tsub.f32 \t%f13, %f72, %f103;\n\tfma.rn.f32 \t%f105, %f13, %f13, %f104;\n\tsub.f32 \t%f14, %f73, %f103;\n\tfma.rn.f32 \t%f106, %f14, %f14, %f105;\n\tsub.f32 \t%f15, %f74, %f103;\n\tfma.rn.f32 \t%f107, %f15, %f15, %f106;\n\tsub.f32 \t%f16, %f75, %f103;\n\tfma.rn.f32 \t%f108, %f16, %f16, %f107;\n\tsub.f32 \t%f17, %f76, %f103;\n\tfma.rn.f32 \t%f109, %f17, %f17, %f108;\n\tsub.f32 \t%f18, %f77, %f103;\n\tfma.rn.f32 \t%f110, %f18, %f18, %f109;\n\tsub.f32 \t%f19, %f78, %f103;\n\tfma.rn.f32 \t%f111, %f19, %f19, %f110;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r41, %f111;\n\tmov.u32 \t%r42, 16;\n\tshfl.sync.bfly.b32 \t%r43|%p11, %r41, %r42, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f112, %r43;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f113, %f111, %f112;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r44, %f113;\n\tmov.u32 \t%r45, 8;\n\tshfl.sync.bfly.b32 \t%r46|%p12, %r44, %r45, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f114, %r46;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f115, %f113, %f114;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r47, %f115;\n\tshfl.sync.bfly.b32 \t%r48|%p13, %r47, %r32, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f116, %r48;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f117, %f115, %f116;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r49, %f117;\n\tshfl.sync.bfly.b32 \t%r50|%p14, %r49, %r36, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f118, %r50;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f119, %f117, %f118;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%r51, %f119;\n\tshfl.sync.bfly.b32 \t%r52|%p15, %r51, %r39, %r31, %r33;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 14 3\n\tmov.b32 \t%f120, %r52;\n\t.loc\t1 14 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f20, %f119, %f120;\n\t.loc\t1 16 3, function_name $L__info_string0, inlined_at 1 36 3\n\t@%p6 bra \t$L__BB0_6;\n\n\tst.shared.f32 \t[%r3], %f20;\n\n$L__BB0_6:\n\t.loc\t1 17 3, function_name $L__info_string0, inlined_at 1 36 3\n\tbar.sync \t0;\n\tmov.f32 \t%f339, 0f00000000;\n\t.loc\t1 18 3, function_name $L__info_string0, inlined_at 1 36 3\n\t@%p7 bra \t$L__BB0_8;\n\n\tld.shared.f32 \t%f339, [%r4];\n\n$L__BB0_8:\n\t.loc\t1 0 3\n\tld.param.u64 \t%rd21, [_Z14ln_gelu_kernelPKfS0_S0_Pf_param_1];\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 36 3\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r53, %f339;\n\tmov.u32 \t%r54, 31;\n\tmov.u32 \t%r55, 4;\n\tmov.u32 \t%r56, -1;\n\tshfl.sync.bfly.b32 \t%r57|%p18, %r53, %r55, %r54, %r56;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f122, %r57;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f123, %f339, %f122;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r58, %f123;\n\tmov.u32 \t%r59, 2;\n\tshfl.sync.bfly.b32 \t%r60|%p19, %r58, %r59, %r54, %r56;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f124, %r60;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f125, %f123, %f124;\n\t.loc\t2 449 9, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%r61, %f125;\n\tmov.u32 \t%r62, 1;\n\tshfl.sync.bfly.b32 \t%r63|%p20, %r61, %r62, %r54, %r56;\n\t.loc\t2 450 2, function_name $L__info_string1, inlined_at 1 19 3\n\tmov.b32 \t%f126, %r63;\n\t.loc\t1 19 3, function_name $L__info_string0, inlined_at 1 36 3\n\tadd.f32 \t%f127, %f125, %f126;\n\t.loc\t1 20 3, function_name $L__info_string0, inlined_at 1 36 3\n\tbar.sync \t0;\n\t.loc\t1 36 3\n\tfma.rn.f32 \t%f128, %f127, 0f3A000000, 0f3727C5AC;\n\trsqrt.approx.f32 \t%f23, %f128;\n\t.loc\t1 39 5\n\tmul.f32 \t%f129, %f23, %f12;\n\tcvta.to.global.u64 \t%rd15, %rd21;\n\tshl.b64 \t%rd16, %rd1, 2;\n\tadd.s64 \t%rd3, %rd15, %rd16;\n\tld.global.nc.f32 \t%f130, [%rd3];\n\tcvta.to.global.u64 \t%rd17, %rd8;\n\tadd.s64 \t%rd4, %rd17, %rd16;\n\tld.global.nc.f32 \t%f131, [%rd4];\n\tfma.rn.f32 \t%f24, %f129, %f130, %f131;\n\t.loc\t1 40 5\n\tmul.f32 \t%f25, %f24, 0f3F3504F3;\n\tabs.f32 \t%f132, %f25;\n\tsetp.ltu.f32 \t%p21, %f132, 0f3F8060FE;\n\tsetp.ge.f32 \t%p22, %f132, 0f3F8060FE;\n\tmul.f32 \t%f133, %f25, %f25;\n\tselp.f32 \t%f134, %f132, %f133, %p22;\n\tselp.f32 \t%f135, 0f38EB4C3A, 0f38B1E96A, %p22;\n\tselp.f32 \t%f136, 0fBAAE005B, 0fBA574D20, %p22;\n\tfma.rn.f32 \t%f137, %f135, %f134, %f136;\n\tselp.f32 \t%f138, 0f3C09919F, 0f3BAAD5EA, %p22;\n\tfma.rn.f32 \t%f139, %f137, %f134, %f138;\n\tselp.f32 \t%f140, 0fBD24D99A, 0fBCDC1BE7, %p22;\n\tfma.rn.f32 \t%f141, %f139, %f134, %f140;\n\tselp.f32 \t%f142, 0f3E235519, 0f3DE718AF, %p22;\n\tfma.rn.f32 \t%f143, %f141, %f134, %f142;\n\tselp.f32 \t%f144, 0f3F69B4F9, 0fBEC093AC, %p22;\n\tfma.rn.f32 \t%f145, %f143, %f134, %f144;\n\tselp.f32 \t%f146, 0f3F210A14, 0f3E0375D3, %p22;\n\tfma.rn.f32 \t%f147, %f145, %f134, %f146;\n\tneg.f32 \t%f148, %f132;\n\tselp.f32 \t%f149, %f148, %f25, %p22;\n\tfma.rn.f32 \t%f340, %f147, %f149, %f149;\n\t@%p21 bra \t$L__BB0_10;\n\n\tex2.approx.ftz.f32 \t%f150, %f340;\n\tmov.f32 \t%f151, 0f3F800000;\n\tsub.f32 \t%f152, %f151, %f150;\n\tcopysign.f32 \t%f340, %f25, %f152;\n\n$L__BB0_10:\n\tadd.f32 \t%f153, %f340, 0f3F800000;\n\tmul.f32 \t%f154, %f24, 0f3F000000;\n\tmul.f32 \t%f29, %f154, %f153;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f155, [%rd3+4];\n\tmul.f32 \t%f156, %f23, %f13;\n\tld.global.nc.f32 \t%f157, [%rd4+4];\n\tfma.rn.f32 \t%f30, %f156, %f155, %f157;\n\t.loc\t1 40 5\n\tmul.f32 \t%f31, %f30, 0f3F3504F3;\n\tabs.f32 \t%f158, %f31;\n\tsetp.ltu.f32 \t%p23, %f158, 0f3F8060FE;\n\tsetp.ge.f32 \t%p24, %f158, 0f3F8060FE;\n\tmul.f32 \t%f159, %f31, %f31;\n\tselp.f32 \t%f160, %f158, %f159, %p24;\n\tselp.f32 \t%f161, 0f38EB4C3A, 0f38B1E96A, %p24;\n\tselp.f32 \t%f162, 0fBAAE005B, 0fBA574D20, %p24;\n\tfma.rn.f32 \t%f163, %f161, %f160, %f162;\n\tselp.f32 \t%f164, 0f3C09919F, 0f3BAAD5EA, %p24;\n\tfma.rn.f32 \t%f165, %f163, %f160, %f164;\n\tselp.f32 \t%f166, 0fBD24D99A, 0fBCDC1BE7, %p24;\n\tfma.rn.f32 \t%f167, %f165, %f160, %f166;\n\tselp.f32 \t%f168, 0f3E235519, 0f3DE718AF, %p24;\n\tfma.rn.f32 \t%f169, %f167, %f160, %f168;\n\tselp.f32 \t%f170, 0f3F69B4F9, 0fBEC093AC, %p24;\n\tfma.rn.f32 \t%f171, %f169, %f160, %f170;\n\tselp.f32 \t%f172, 0f3F210A14, 0f3E0375D3, %p24;\n\tfma.rn.f32 \t%f173, %f171, %f160, %f172;\n\tneg.f32 \t%f174, %f158;\n\tselp.f32 \t%f175, %f174, %f31, %p24;\n\tfma.rn.f32 \t%f341, %f173, %f175, %f175;\n\t@%p23 bra \t$L__BB0_12;\n\n\tex2.approx.ftz.f32 \t%f176, %f341;\n\tmov.f32 \t%f177, 0f3F800000;\n\tsub.f32 \t%f178, %f177, %f176;\n\tcopysign.f32 \t%f341, %f31, %f178;\n\n$L__BB0_12:\n\tadd.f32 \t%f179, %f341, 0f3F800000;\n\tmul.f32 \t%f180, %f30, 0f3F000000;\n\tmul.f32 \t%f35, %f180, %f179;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f181, [%rd3+8];\n\tmul.f32 \t%f182, %f23, %f14;\n\tld.global.nc.f32 \t%f183, [%rd4+8];\n\tfma.rn.f32 \t%f36, %f182, %f181, %f183;\n\t.loc\t1 40 5\n\tmul.f32 \t%f37, %f36, 0f3F3504F3;\n\tabs.f32 \t%f184, %f37;\n\tsetp.ltu.f32 \t%p25, %f184, 0f3F8060FE;\n\tsetp.ge.f32 \t%p26, %f184, 0f3F8060FE;\n\tmul.f32 \t%f185, %f37, %f37;\n\tselp.f32 \t%f186, %f184, %f185, %p26;\n\tselp.f32 \t%f187, 0f38EB4C3A, 0f38B1E96A, %p26;\n\tselp.f32 \t%f188, 0fBAAE005B, 0fBA574D20, %p26;\n\tfma.rn.f32 \t%f189, %f187, %f186, %f188;\n\tselp.f32 \t%f190, 0f3C09919F, 0f3BAAD5EA, %p26;\n\tfma.rn.f32 \t%f191, %f189, %f186, %f190;\n\tselp.f32 \t%f192, 0fBD24D99A, 0fBCDC1BE7, %p26;\n\tfma.rn.f32 \t%f193, %f191, %f186, %f192;\n\tselp.f32 \t%f194, 0f3E235519, 0f3DE718AF, %p26;\n\tfma.rn.f32 \t%f195, %f193, %f186, %f194;\n\tselp.f32 \t%f196, 0f3F69B4F9, 0fBEC093AC, %p26;\n\tfma.rn.f32 \t%f197, %f195, %f186, %f196;\n\tselp.f32 \t%f198, 0f3F210A14, 0f3E0375D3, %p26;\n\tfma.rn.f32 \t%f199, %f197, %f186, %f198;\n\tneg.f32 \t%f200, %f184;\n\tselp.f32 \t%f201, %f200, %f37, %p26;\n\tfma.rn.f32 \t%f342, %f199, %f201, %f201;\n\t@%p25 bra \t$L__BB0_14;\n\n\tex2.approx.ftz.f32 \t%f202, %f342;\n\tmov.f32 \t%f203, 0f3F800000;\n\tsub.f32 \t%f204, %f203, %f202;\n\tcopysign.f32 \t%f342, %f37, %f204;\n\n$L__BB0_14:\n\tadd.f32 \t%f205, %f342, 0f3F800000;\n\tmul.f32 \t%f206, %f36, 0f3F000000;\n\tmul.f32 \t%f41, %f206, %f205;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f207, [%rd3+12];\n\tmul.f32 \t%f208, %f23, %f15;\n\tld.global.nc.f32 \t%f209, [%rd4+12];\n\tfma.rn.f32 \t%f42, %f208, %f207, %f209;\n\t.loc\t1 40 5\n\tmul.f32 \t%f43, %f42, 0f3F3504F3;\n\tabs.f32 \t%f210, %f43;\n\tsetp.ltu.f32 \t%p27, %f210, 0f3F8060FE;\n\tsetp.ge.f32 \t%p28, %f210, 0f3F8060FE;\n\tmul.f32 \t%f211, %f43, %f43;\n\tselp.f32 \t%f212, %f210, %f211, %p28;\n\tselp.f32 \t%f213, 0f38EB4C3A, 0f38B1E96A, %p28;\n\tselp.f32 \t%f214, 0fBAAE005B, 0fBA574D20, %p28;\n\tfma.rn.f32 \t%f215, %f213, %f212, %f214;\n\tselp.f32 \t%f216, 0f3C09919F, 0f3BAAD5EA, %p28;\n\tfma.rn.f32 \t%f217, %f215, %f212, %f216;\n\tselp.f32 \t%f218, 0fBD24D99A, 0fBCDC1BE7, %p28;\n\tfma.rn.f32 \t%f219, %f217, %f212, %f218;\n\tselp.f32 \t%f220, 0f3E235519, 0f3DE718AF, %p28;\n\tfma.rn.f32 \t%f221, %f219, %f212, %f220;\n\tselp.f32 \t%f222, 0f3F69B4F9, 0fBEC093AC, %p28;\n\tfma.rn.f32 \t%f223, %f221, %f212, %f222;\n\tselp.f32 \t%f224, 0f3F210A14, 0f3E0375D3, %p28;\n\tfma.rn.f32 \t%f225, %f223, %f212, %f224;\n\tneg.f32 \t%f226, %f210;\n\tselp.f32 \t%f227, %f226, %f43, %p28;\n\tfma.rn.f32 \t%f343, %f225, %f227, %f227;\n\t@%p27 bra \t$L__BB0_16;\n\n\tex2.approx.ftz.f32 \t%f228, %f343;\n\tmov.f32 \t%f229, 0f3F800000;\n\tsub.f32 \t%f230, %f229, %f228;\n\tcopysign.f32 \t%f343, %f43, %f230;\n\n$L__BB0_16:\n\tadd.f32 \t%f231, %f343, 0f3F800000;\n\tmul.f32 \t%f232, %f42, 0f3F000000;\n\tmul.f32 \t%f47, %f232, %f231;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f233, [%rd3+16];\n\tmul.f32 \t%f234, %f23, %f16;\n\tld.global.nc.f32 \t%f235, [%rd4+16];\n\tfma.rn.f32 \t%f48, %f234, %f233, %f235;\n\t.loc\t1 40 5\n\tmul.f32 \t%f49, %f48, 0f3F3504F3;\n\tabs.f32 \t%f236, %f49;\n\tsetp.ltu.f32 \t%p29, %f236, 0f3F8060FE;\n\tsetp.ge.f32 \t%p30, %f236, 0f3F8060FE;\n\tmul.f32 \t%f237, %f49, %f49;\n\tselp.f32 \t%f238, %f236, %f237, %p30;\n\tselp.f32 \t%f239, 0f38EB4C3A, 0f38B1E96A, %p30;\n\tselp.f32 \t%f240, 0fBAAE005B, 0fBA574D20, %p30;\n\tfma.rn.f32 \t%f241, %f239, %f238, %f240;\n\tselp.f32 \t%f242, 0f3C09919F, 0f3BAAD5EA, %p30;\n\tfma.rn.f32 \t%f243, %f241, %f238, %f242;\n\tselp.f32 \t%f244, 0fBD24D99A, 0fBCDC1BE7, %p30;\n\tfma.rn.f32 \t%f245, %f243, %f238, %f244;\n\tselp.f32 \t%f246, 0f3E235519, 0f3DE718AF, %p30;\n\tfma.rn.f32 \t%f247, %f245, %f238, %f246;\n\tselp.f32 \t%f248, 0f3F69B4F9, 0fBEC093AC, %p30;\n\tfma.rn.f32 \t%f249, %f247, %f238, %f248;\n\tselp.f32 \t%f250, 0f3F210A14, 0f3E0375D3, %p30;\n\tfma.rn.f32 \t%f251, %f249, %f238, %f250;\n\tneg.f32 \t%f252, %f236;\n\tselp.f32 \t%f253, %f252, %f49, %p30;\n\tfma.rn.f32 \t%f344, %f251, %f253, %f253;\n\t@%p29 bra \t$L__BB0_18;\n\n\tex2.approx.ftz.f32 \t%f254, %f344;\n\tmov.f32 \t%f255, 0f3F800000;\n\tsub.f32 \t%f256, %f255, %f254;\n\tcopysign.f32 \t%f344, %f49, %f256;\n\n$L__BB0_18:\n\tadd.f32 \t%f257, %f344, 0f3F800000;\n\tmul.f32 \t%f258, %f48, 0f3F000000;\n\tmul.f32 \t%f53, %f258, %f257;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f259, [%rd3+20];\n\tmul.f32 \t%f260, %f23, %f17;\n\tld.global.nc.f32 \t%f261, [%rd4+20];\n\tfma.rn.f32 \t%f54, %f260, %f259, %f261;\n\t.loc\t1 40 5\n\tmul.f32 \t%f55, %f54, 0f3F3504F3;\n\tabs.f32 \t%f262, %f55;\n\tsetp.ltu.f32 \t%p31, %f262, 0f3F8060FE;\n\tsetp.ge.f32 \t%p32, %f262, 0f3F8060FE;\n\tmul.f32 \t%f263, %f55, %f55;\n\tselp.f32 \t%f264, %f262, %f263, %p32;\n\tselp.f32 \t%f265, 0f38EB4C3A, 0f38B1E96A, %p32;\n\tselp.f32 \t%f266, 0fBAAE005B, 0fBA574D20, %p32;\n\tfma.rn.f32 \t%f267, %f265, %f264, %f266;\n\tselp.f32 \t%f268, 0f3C09919F, 0f3BAAD5EA, %p32;\n\tfma.rn.f32 \t%f269, %f267, %f264, %f268;\n\tselp.f32 \t%f270, 0fBD24D99A, 0fBCDC1BE7, %p32;\n\tfma.rn.f32 \t%f271, %f269, %f264, %f270;\n\tselp.f32 \t%f272, 0f3E235519, 0f3DE718AF, %p32;\n\tfma.rn.f32 \t%f273, %f271, %f264, %f272;\n\tselp.f32 \t%f274, 0f3F69B4F9, 0fBEC093AC, %p32;\n\tfma.rn.f32 \t%f275, %f273, %f264, %f274;\n\tselp.f32 \t%f276, 0f3F210A14, 0f3E0375D3, %p32;\n\tfma.rn.f32 \t%f277, %f275, %f264, %f276;\n\tneg.f32 \t%f278, %f262;\n\tselp.f32 \t%f279, %f278, %f55, %p32;\n\tfma.rn.f32 \t%f345, %f277, %f279, %f279;\n\t@%p31 bra \t$L__BB0_20;\n\n\tex2.approx.ftz.f32 \t%f280, %f345;\n\tmov.f32 \t%f281, 0f3F800000;\n\tsub.f32 \t%f282, %f281, %f280;\n\tcopysign.f32 \t%f345, %f55, %f282;\n\n$L__BB0_20:\n\tadd.f32 \t%f283, %f345, 0f3F800000;\n\tmul.f32 \t%f284, %f54, 0f3F000000;\n\tmul.f32 \t%f59, %f284, %f283;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f285, [%rd3+24];\n\tmul.f32 \t%f286, %f23, %f18;\n\tld.global.nc.f32 \t%f287, [%rd4+24];\n\tfma.rn.f32 \t%f60, %f286, %f285, %f287;\n\t.loc\t1 40 5\n\tmul.f32 \t%f61, %f60, 0f3F3504F3;\n\tabs.f32 \t%f288, %f61;\n\tsetp.ltu.f32 \t%p33, %f288, 0f3F8060FE;\n\tsetp.ge.f32 \t%p34, %f288, 0f3F8060FE;\n\tmul.f32 \t%f289, %f61, %f61;\n\tselp.f32 \t%f290, %f288, %f289, %p34;\n\tselp.f32 \t%f291, 0f38EB4C3A, 0f38B1E96A, %p34;\n\tselp.f32 \t%f292, 0fBAAE005B, 0fBA574D20, %p34;\n\tfma.rn.f32 \t%f293, %f291, %f290, %f292;\n\tselp.f32 \t%f294, 0f3C09919F, 0f3BAAD5EA, %p34;\n\tfma.rn.f32 \t%f295, %f293, %f290, %f294;\n\tselp.f32 \t%f296, 0fBD24D99A, 0fBCDC1BE7, %p34;\n\tfma.rn.f32 \t%f297, %f295, %f290, %f296;\n\tselp.f32 \t%f298, 0f3E235519, 0f3DE718AF, %p34;\n\tfma.rn.f32 \t%f299, %f297, %f290, %f298;\n\tselp.f32 \t%f300, 0f3F69B4F9, 0fBEC093AC, %p34;\n\tfma.rn.f32 \t%f301, %f299, %f290, %f300;\n\tselp.f32 \t%f302, 0f3F210A14, 0f3E0375D3, %p34;\n\tfma.rn.f32 \t%f303, %f301, %f290, %f302;\n\tneg.f32 \t%f304, %f288;\n\tselp.f32 \t%f305, %f304, %f61, %p34;\n\tfma.rn.f32 \t%f346, %f303, %f305, %f305;\n\t@%p33 bra \t$L__BB0_22;\n\n\tex2.approx.ftz.f32 \t%f306, %f346;\n\tmov.f32 \t%f307, 0f3F800000;\n\tsub.f32 \t%f308, %f307, %f306;\n\tcopysign.f32 \t%f346, %f61, %f308;\n\n$L__BB0_22:\n\tadd.f32 \t%f309, %f346, 0f3F800000;\n\tmul.f32 \t%f310, %f60, 0f3F000000;\n\tmul.f32 \t%f65, %f310, %f309;\n\t.loc\t1 39 5\n\tld.global.nc.f32 \t%f311, [%rd3+28];\n\tmul.f32 \t%f312, %f23, %f19;\n\tld.global.nc.f32 \t%f313, [%rd4+28];\n\tfma.rn.f32 \t%f66, %f312, %f311, %f313;\n\t.loc\t1 40 5\n\tmul.f32 \t%f67, %f66, 0f3F3504F3;\n\tabs.f32 \t%f314, %f67;\n\tsetp.ltu.f32 \t%p35, %f314, 0f3F8060FE;\n\tsetp.ge.f32 \t%p36, %f314, 0f3F8060FE;\n\tmul.f32 \t%f315, %f67, %f67;\n\tselp.f32 \t%f316, %f314, %f315, %p36;\n\tselp.f32 \t%f317, 0f38EB4C3A, 0f38B1E96A, %p36;\n\tselp.f32 \t%f318, 0fBAAE005B, 0fBA574D20, %p36;\n\tfma.rn.f32 \t%f319, %f317, %f316, %f318;\n\tselp.f32 \t%f320, 0f3C09919F, 0f3BAAD5EA, %p36;\n\tfma.rn.f32 \t%f321, %f319, %f316, %f320;\n\tselp.f32 \t%f322, 0fBD24D99A, 0fBCDC1BE7, %p36;\n\tfma.rn.f32 \t%f323, %f321, %f316, %f322;\n\tselp.f32 \t%f324, 0f3E235519, 0f3DE718AF, %p36;\n\tfma.rn.f32 \t%f325, %f323, %f316, %f324;\n\tselp.f32 \t%f326, 0f3F69B4F9, 0fBEC093AC, %p36;\n\tfma.rn.f32 \t%f327, %f325, %f316, %f326;\n\tselp.f32 \t%f328, 0f3F210A14, 0f3E0375D3, %p36;\n\tfma.rn.f32 \t%f329, %f327, %f316, %f328;\n\tneg.f32 \t%f330, %f314;\n\tselp.f32 \t%f331, %f330, %f67, %p36;\n\tfma.rn.f32 \t%f347, %f329, %f331, %f331;\n\t@%p35 bra \t$L__BB0_24;\n\n\tex2.approx.ftz.f32 \t%f332, %f347;\n\tmov.f32 \t%f333, 0f3F800000;\n\tsub.f32 \t%f334, %f333, %f332;\n\tcopysign.f32 \t%f347, %f67, %f334;\n\n$L__BB0_24:\n\tadd.f32 \t%f335, %f347, 0f3F800000;\n\tmul.f32 \t%f336, %f66, 0f3F000000;\n\tcvta.to.global.u64 \t%rd18, %rd9;\n\t.loc\t1 42 3\n\tadd.s64 \t%rd20, %rd18, %rd13;\n\t.loc\t1 43 3\n\tst.global.v4.f32 \t[%rd20], {%f29, %f35, %f41, %f47};\n\t.loc\t1 40 5\n\tmul.f32 \t%f337, %f336, %f335;\n\t.loc\t1 44 3\n\tst.global.v4.f32 \t[%rd20+16], {%f53, %f59, %f65, %f337};\n\t.loc\t1 45 1\n\tret;\n\n}\n\t.file\t1 \"ln_gelu.cu\"\n\t.file\t2 \"/usr/local/cuda/include/sm_30_intrinsics.hpp\"\n\t.section\t.debug_str\n\t{\n$L__info_string0:\n.b8 95,90,57,98,108,111,99,107,95,115,117,109,102,80,102,0\n$L__info_string1:\n.b8 95,90,78,52,49,95,73,78,84,69,82,78,65,76,95,100,48,55,53,101,56,101,49,95,49,48,95,108,110,95,103,101,108,117,95,99,117,95,100,99\n.b8 53,51,102,50,54,98,49,53,95,95,115,104,102,108,95,120,111,114,95,115,121,110,99,69,106,102,105,105,0\n\n\t}\n",
+        "count": 431,
+        "attributed": 430,
+        "lines": {
+         "59": 24,
+         "60": 24,
+         "61": 24,
+         "63": 27,
+         "64": 27,
+         "65": 27,
+         "67": 28,
+         "68": 28,
+         "69": 28,
+         "70": 28,
+         "71": 28,
+         "72": 28,
+         "73": 28,
+         "75": 29,
+         "76": 29,
+         "77": 29,
+         "78": 29,
+         "79": 29,
+         "81": 32,
+         "82": 32,
+         "83": 32,
+         "84": 32,
+         "85": 32,
+         "86": 32,
+         "87": 32,
+         "88": 32,
+         "92": 33,
+         "93": 33,
+         "94": 33,
+         "95": 33,
+         "97": 33,
+         "99": 33,
+         "101": 33,
+         "102": 33,
+         "103": 33,
+         "105": 33,
+         "107": 33,
+         "109": 33,
+         "110": 33,
+         "111": 33,
+         "113": 33,
+         "115": 33,
+         "117": 33,
+         "118": 33,
+         "120": 33,
+         "122": 33,
+         "124": 33,
+         "125": 33,
+         "127": 33,
+         "129": 33,
+         "132": 36,
+         "134": 36,
+         "136": 36,
+         "137": 36,
+         "139": 33,
+         "142": 33,
+         "144": 33,
+         "146": 33,
+         "150": 33,
+         "152": 36,
+         "153": 36,
+         "155": 33,
+         "156": 33,
+         "157": 33,
+         "159": 33,
+         "164": 33,
+         "165": 33,
+         "166": 33,
+         "167": 33,
+         "168": 33,
+         "170": 33,
+         "172": 33,
+         "174": 33,
+         "175": 33,
+         "176": 33,
+         "178": 33,
+         "180": 33,
+         "182": 33,
+         "183": 33,
+         "184": 33,
+         "186": 33,
+         "188": 33,
+         "190": 33,
+         "192": 33,
+         "194": 35,
+         "195": 35,
+         "196": 35,
+         "197": 35,
+         "198": 35,
+         "199": 35,
+         "200": 35,
+         "201": 35,
+         "202": 35,
+         "203": 35,
+         "204": 35,
+         "205": 35,
+         "206": 35,
+         "207": 35,
+         "208": 35,
+         "209": 35,
+         "212": 36,
+         "213": 36,
+         "214": 36,
+         "216": 36,
+         "218": 36,
+         "220": 36,
+         "221": 36,
+         "222": 36,
+         "224": 36,
+         "226": 36,
+         "228": 36,
+         "229": 36,
+         "231": 36,
+         "233": 36,
+         "235": 36,
+         "236": 36,
+         "238": 36,
+         "240": 36,
+         "242": 36,
+         "243": 36,
+         "245": 36,
+         "247": 36,
+         "249": 36,
+         "251": 36,
+         "255": 36,
+         "256": 36,
+         "258": 36,
+         "260": 36,
+         "267": 36,
+         "268": 36,
+         "269": 36,
+         "270": 36,
+         "271": 36,
+         "273": 36,
+         "275": 36,
+         "277": 36,
+         "278": 36,
+         "279": 36,
+         "281": 36,
+         "283": 36,
+         "285": 36,
+         "286": 36,
+         "287": 36,
+         "289": 36,
+         "291": 36,
+         "293": 36,
+         "295": 36,
+         "296": 36,
+         "298": 39,
+         "299": 39,
+         "300": 39,
+         "301": 39,
+         "302": 39,
+         "303": 39,
+         "304": 39,
+         "305": 39,
+         "306": 39,
+         "308": 40,
+         "309": 40,
+         "310": 40,
+         "311": 40,
+         "312": 40,
+         "313": 40,
+         "314": 40,
+         "315": 40,
+         "316": 40,
+         "317": 40,
+         "318": 40,
+         "319": 40,
+         "320": 40,
+         "321": 40,
+         "322": 40,
+         "323": 40,
+         "324": 40,
+         "325": 40,
+         "326": 40,
+         "327": 40,
+         "328": 40,
+         "329": 40,
+         "330": 40,
+         "332": 40,
+         "333": 40,
+         "334": 40,
+         "335": 40,
+         "338": 40,
+         "339": 40,
+         "340": 40,
+         "342": 39,
+         "343": 39,
+         "344": 39,
+         "345": 39,
+         "347": 40,
+         "348": 40,
+         "349": 40,
+         "350": 40,
+         "351": 40,
+         "352": 40,
+         "353": 40,
+         "354": 40,
+         "355": 40,
+         "356": 40,
+         "357": 40,
+         "358": 40,
+         "359": 40,
+         "360": 40,
+         "361": 40,
+         "362": 40,
+         "363": 40,
+         "364": 40,
+         "365": 40,
+         "366": 40,
+         "367": 40,
+         "368": 40,
+         "369": 40,
+         "371": 40,
+         "372": 40,
+         "373": 40,
+         "374": 40,
+         "377": 40,
+         "378": 40,
+         "379": 40,
+         "381": 39,
+         "382": 39,
+         "383": 39,
+         "384": 39,
+         "386": 40,
+         "387": 40,
+         "388": 40,
+         "389": 40,
+         "390": 40,
+         "391": 40,
+         "392": 40,
+         "393": 40,
+         "394": 40,
+         "395": 40,
+         "396": 40,
+         "397": 40,
+         "398": 40,
+         "399": 40,
+         "400": 40,
+         "401": 40,
+         "402": 40,
+         "403": 40,
+         "404": 40,
+         "405": 40,
+         "406": 40,
+         "407": 40,
+         "408": 40,
+         "410": 40,
+         "411": 40,
+         "412": 40,
+         "413": 40,
+         "416": 40,
+         "417": 40,
+         "418": 40,
+         "420": 39,
+         "421": 39,
+         "422": 39,
+         "423": 39,
+         "425": 40,
+         "426": 40,
+         "427": 40,
+         "428": 40,
+         "429": 40,
+         "430": 40,
+         "431": 40,
+         "432": 40,
+         "433": 40,
+         "434": 40,
+         "435": 40,
+         "436": 40,
+         "437": 40,
+         "438": 40,
+         "439": 40,
+         "440": 40,
+         "441": 40,
+         "442": 40,
+         "443": 40,
+         "444": 40,
+         "445": 40,
+         "446": 40,
+         "447": 40,
+         "449": 40,
+         "450": 40,
+         "451": 40,
+         "452": 40,
+         "455": 40,
+         "456": 40,
+         "457": 40,
+         "459": 39,
+         "460": 39,
+         "461": 39,
+         "462": 39,
+         "464": 40,
+         "465": 40,
+         "466": 40,
+         "467": 40,
+         "468": 40,
+         "469": 40,
+         "470": 40,
+         "471": 40,
+         "472": 40,
+         "473": 40,
+         "474": 40,
+         "475": 40,
+         "476": 40,
+         "477": 40,
+         "478": 40,
+         "479": 40,
+         "480": 40,
+         "481": 40,
+         "482": 40,
+         "483": 40,
+         "484": 40,
+         "485": 40,
+         "486": 40,
+         "488": 40,
+         "489": 40,
+         "490": 40,
+         "491": 40,
+         "494": 40,
+         "495": 40,
+         "496": 40,
+         "498": 39,
+         "499": 39,
+         "500": 39,
+         "501": 39,
+         "503": 40,
+         "504": 40,
+         "505": 40,
+         "506": 40,
+         "507": 40,
+         "508": 40,
+         "509": 40,
+         "510": 40,
+         "511": 40,
+         "512": 40,
+         "513": 40,
+         "514": 40,
+         "515": 40,
+         "516": 40,
+         "517": 40,
+         "518": 40,
+         "519": 40,
+         "520": 40,
+         "521": 40,
+         "522": 40,
+         "523": 40,
+         "524": 40,
+         "525": 40,
+         "527": 40,
+         "528": 40,
+         "529": 40,
+         "530": 40,
+         "533": 40,
+         "534": 40,
+         "535": 40,
+         "537": 39,
+         "538": 39,
+         "539": 39,
+         "540": 39,
+         "542": 40,
+         "543": 40,
+         "544": 40,
+         "545": 40,
+         "546": 40,
+         "547": 40,
+         "548": 40,
+         "549": 40,
+         "550": 40,
+         "551": 40,
+         "552": 40,
+         "553": 40,
+         "554": 40,
+         "555": 40,
+         "556": 40,
+         "557": 40,
+         "558": 40,
+         "559": 40,
+         "560": 40,
+         "561": 40,
+         "562": 40,
+         "563": 40,
+         "564": 40,
+         "566": 40,
+         "567": 40,
+         "568": 40,
+         "569": 40,
+         "572": 40,
+         "573": 40,
+         "574": 40,
+         "576": 39,
+         "577": 39,
+         "578": 39,
+         "579": 39,
+         "581": 40,
+         "582": 40,
+         "583": 40,
+         "584": 40,
+         "585": 40,
+         "586": 40,
+         "587": 40,
+         "588": 40,
+         "589": 40,
+         "590": 40,
+         "591": 40,
+         "592": 40,
+         "593": 40,
+         "594": 40,
+         "595": 40,
+         "596": 40,
+         "597": 40,
+         "598": 40,
+         "599": 40,
+         "600": 40,
+         "601": 40,
+         "602": 40,
+         "603": 40,
+         "605": 40,
+         "606": 40,
+         "607": 40,
+         "608": 40,
+         "611": 40,
+         "612": 40,
+         "613": 40,
+         "615": 42,
+         "617": 43,
+         "619": 40,
+         "621": 44,
+         "623": 45
+        },
+        "by_line": {
+         "24": 3,
+         "27": 3,
+         "28": 7,
+         "29": 5,
+         "32": 8,
+         "33": 52,
+         "35": 16,
+         "36": 54,
+         "39": 37,
+         "40": 241,
+         "42": 1,
+         "43": 1,
+         "44": 1,
+         "45": 1
+        }
+       },
+       "sass": {
+        "status": "ok",
+        "unit": "instructions",
+        "file": "ln_gelu.sm_75.cubin",
+        "text": "\t.target\tsm_75\n\n\t.elftype\t@\"ET_EXEC\"\n\n\n//--------------------- .text._Z14ln_gelu_kernelPKfS0_S0_Pf --------------------------\n\t.section\t.text._Z14ln_gelu_kernelPKfS0_S0_Pf,\"ax\",@progbits\n\t.sectioninfo\t@\"SHI_REGISTERS=44\"\n\t.align\t128\n        .global         _Z14ln_gelu_kernelPKfS0_S0_Pf\n        .type           _Z14ln_gelu_kernelPKfS0_S0_Pf,@function\n        .size           _Z14ln_gelu_kernelPKfS0_S0_Pf,(.L_x_1 - _Z14ln_gelu_kernelPKfS0_S0_Pf)\n        .other          _Z14ln_gelu_kernelPKfS0_S0_Pf,@\"STO_CUDA_ENTRY STV_DEFAULT\"\n_Z14ln_gelu_kernelPKfS0_S0_Pf:\n.text._Z14ln_gelu_kernelPKfS0_S0_Pf:\n\t//## File \"ln_gelu.cu\", line 24\n        /*0000*/                   MOV R1, c[0x0][0x28] ;\n\t//## File \"ln_gelu.cu\", line 27\n        /*0010*/                   S2R R25, SR_TID.X ;\n\t//## File \"ln_gelu.cu\", line 29\n        /*0020*/                   ULDC.64 UR4, c[0x0][0x160] ;\n\t//## File \"ln_gelu.cu\", line 27\n        /*0030*/                   S2R R2, SR_CTAID.X ;\n        /*0040*/                   SHF.L.U32 R13, R25, 0x3, RZ ;\n\t//## File \"ln_gelu.cu\", line 28\n        /*0050*/                   SHF.L.U32 R2, R2, 0xb, RZ ;\n        /*0060*/                   SHF.R.S32.HI R0, RZ, 0x1f, R13 ;\n        /*0070*/                   IADD3 R3, P0, R13, R2, RZ ;\n        /*0080*/                   LEA.HI.X.SX32 R4, R2, R0, 0x1, P0 ;\n        /*0090*/                   SHF.L.U32 R2, R3.reuse, 0x2, RZ ;\n        /*00a0*/                   SHF.L.U64.HI R3, R3, 0x2, R4 ;\n\t//## File \"ln_gelu.cu\", line 29\n        /*00b0*/                   LDG.E.128.CONSTANT.SYS R8, [R2.64+UR4] ;\n        /*00c0*/                   LDG.E.128.CONSTANT.SYS R4, [R2.64+UR4+0x10] ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*00d0*/                   ULDC.64 UR4, c[0x0][0x168] ;\n        /*00e0*/                   ULDC.64 UR6, c[0x0][0x170] ;\n\t//## File \"ln_gelu.cu\", line 32\n        /*00f0*/                   FADD R12, RZ, R8 ;\n        /*0100*/                   FADD R15, R9, R12 ;\n        /*0110*/                   FADD R12, R10, R15 ;\n        /*0120*/                   FADD R15, R11, R12 ;\n        /*0130*/                   FADD R12, R4, R15 ;\n        /*0140*/                   FADD R15, R5, R12 ;\n        /*0150*/                   FADD R12, R6, R15 ;\n        /*0160*/                   FADD R12, R7, R12 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0170*/                   SHFL.BFLY PT, R15, R12, 0x10, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0180*/                   FADD R14, R12, R15 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0190*/                   SHFL.BFLY PT, R15, R14, 0x8, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*01a0*/                   FADD R16, R14, R15 ;\n\t//## File \"ln_gelu.cu\", line 18 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*01b0*/                   MOV R14, RZ ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*01c0*/                   SHFL.BFLY PT, R15, R16, 0x4, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*01d0*/                   FADD R17, R16, R15 ;\n\t//## File \"ln_gelu.cu\", line 15 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*01e0*/                   LOP3.LUT P0, R15, R25, 0x1f, RZ, 0xc0, !PT ;\n\t//## File \"ln_gelu.cu\", line 16 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*01f0*/                   SHF.R.U32.HI R25, RZ, 0x3, R25 ;\n\t//## File \"ln_gelu.cu\", line 18 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0200*/                   ISETP.GT.U32.AND P1, PT, R15, 0x7, PT ;\n\t//## File \"ln_gelu.cu\", line 15 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0210*/                   LOP3.LUT R25, R25, 0x1ffffffc, RZ, 0xc0, !PT ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0220*/                   SHFL.BFLY PT, R18, R17, 0x2, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0230*/                   FADD R18, R17, R18 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0240*/                   SHFL.BFLY PT, R19, R18, 0x1, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0250*/              @!P0 FADD R12, R18, R19 ;\n\t//## File \"ln_gelu.cu\", line 16 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0260*/              @!P0 STS [R25], R12 ;\n\t//## File \"ln_gelu.cu\", line 17 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0270*/                   BAR.SYNC 0x0 ;\n\t//## File \"ln_gelu.cu\", line 18 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0280*/              @!P1 LDS.U R14, [R15.X4] ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*0290*/                   SHFL.BFLY PT, R17, R14, 0x4, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*02a0*/                   FADD R17, R17, R14 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*02b0*/                   SHFL.BFLY PT, R16, R17, 0x2, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*02c0*/                   FADD R16, R17, R16 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*02d0*/                   SHFL.BFLY PT, R19, R16, 0x1, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*02e0*/                   FADD R19, R16, R19 ;\n\t//## File \"ln_gelu.cu\", line 35\n        /*02f0*/                   FFMA R8, R19.reuse, -0.00048828125, R8 ;\n        /*0300*/                   FFMA R9, R19.reuse, -0.00048828125, R9 ;\n        /*0310*/                   FFMA R18, R8, R8, RZ ;\n        /*0320*/                   FFMA R12, R19, -0.00048828125, R10 ;\n        /*0330*/                   FFMA R21, R9, R9, R18 ;\n        /*0340*/                   FFMA R14, R19, -0.00048828125, R11 ;\n        /*0350*/                   FFMA R21, R12, R12, R21 ;\n        /*0360*/                   FFMA R11, R19.reuse, -0.00048828125, R4 ;\n        /*0370*/                   FFMA R4, R14, R14, R21 ;\n        /*0380*/                   FFMA R17, R19, -0.00048828125, R5 ;\n        /*0390*/                   FFMA R4, R11, R11, R4 ;\n        /*03a0*/                   FFMA R16, R19, -0.00048828125, R6 ;\n        /*03b0*/                   FFMA R5, R17, R17, R4 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*03c0*/                   SHF.L.U32 R4, R13, 0x2, RZ ;\n\t//## File \"ln_gelu.cu\", line 35\n        /*03d0*/                   FFMA R18, R19, -0.00048828125, R7 ;\n        /*03e0*/                   FFMA R5, R16, R16, R5 ;\n        /*03f0*/                   FFMA R6, R18, R18, R5 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0400*/                   SHFL.BFLY PT, R5, R6, 0x10, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0410*/                   FADD R7, R6, R5 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0420*/                   SHF.L.U64.HI R5, R13, 0x2, R0 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0430*/                   SHFL.BFLY PT, R10, R7, 0x8, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0440*/                   LDG.E.CONSTANT.SYS R35, [R4.64+UR4] ;\n        /*0450*/                   LDG.E.CONSTANT.SYS R32, [R4.64+UR6] ;\n        /*0460*/                   LDG.E.CONSTANT.SYS R36, [R4.64+UR4+0x4] ;\n        /*0470*/                   LDG.E.CONSTANT.SYS R37, [R4.64+UR6+0x4] ;\n        /*0480*/                   LDG.E.CONSTANT.SYS R30, [R4.64+UR4+0x8] ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0490*/                   FADD R10, R7, R10 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*04a0*/                   LDG.E.CONSTANT.SYS R29, [R4.64+UR6+0x8] ;\n        /*04b0*/                   LDG.E.CONSTANT.SYS R27, [R4.64+UR4+0xc] ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*04c0*/                   SHFL.BFLY PT, R13, R10, 0x4, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*04d0*/                   LDG.E.CONSTANT.SYS R28, [R4.64+UR6+0xc] ;\n        /*04e0*/                   LDG.E.CONSTANT.SYS R23, [R4.64+UR4+0x10] ;\n        /*04f0*/                   LDG.E.CONSTANT.SYS R26, [R4.64+UR6+0x10] ;\n        /*0500*/                   LDG.E.CONSTANT.SYS R21, [R4.64+UR4+0x14] ;\n        /*0510*/                   LDG.E.CONSTANT.SYS R22, [R4.64+UR6+0x14] ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0520*/                   FADD R13, R10, R13 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0530*/                   LDG.E.CONSTANT.SYS R24, [R4.64+UR4+0x18] ;\n        /*0540*/                   LDG.E.CONSTANT.SYS R19, [R4.64+UR6+0x18] ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0550*/                   SHFL.BFLY PT, R0, R13, 0x2, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0560*/                   LDG.E.CONSTANT.SYS R20, [R4.64+UR6+0x1c] ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0570*/                   FADD R0, R13, R0 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0580*/                   LDG.E.CONSTANT.SYS R13, [R4.64+UR4+0x1c] ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 14\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0590*/                   SHFL.BFLY PT, R7, R0, 0x1, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 18 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*05a0*/                   MOV R6, RZ ;\n\t//## File \"ln_gelu.cu\", line 20 inlined at \"ln_gelu.cu\", line 33\n\t//## File \"ln_gelu.cu\", line 33\n        /*05b0*/                   BAR.SYNC 0x0 ;\n\t//## File \"ln_gelu.cu\", line 14 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*05c0*/                   FADD R10, R0, R7 ;\n\t//## File \"ln_gelu.cu\", line 16 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*05d0*/              @!P0 STS [R25], R10 ;\n\t//## File \"ln_gelu.cu\", line 17 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*05e0*/                   BAR.SYNC 0x0 ;\n\t//## File \"ln_gelu.cu\", line 18 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*05f0*/              @!P1 LDS.U R6, [R15.X4] ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0600*/                   SHFL.BFLY PT, R7, R6, 0x4, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0610*/                   FADD R7, R7, R6 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0620*/                   SHFL.BFLY PT, R0, R7, 0x2, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0630*/                   FADD R10, R7, R0 ;\n\t//## File \"/usr/local/cuda/include/sm_30_intrinsics.hpp\", line 449 inlined at \"ln_gelu.cu\", line 19\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0640*/                   SHFL.BFLY PT, R25, R10, 0x1, 0x1f ;\n\t//## File \"ln_gelu.cu\", line 36\n        /*0650*/                   MOV R0, 0x3a000000 ;\n\t//## File \"ln_gelu.cu\", line 19 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0660*/                   FADD R25, R10, R25 ;\n\t//## File \"ln_gelu.cu\", line 36\n        /*0670*/                   FFMA R33, R25, R0, 9.9999997473787516356e-06 ;\n\t//## File \"ln_gelu.cu\", line 20 inlined at \"ln_gelu.cu\", line 36\n\t//## File \"ln_gelu.cu\", line 36\n        /*0680*/                   BAR.SYNC 0x0 ;\n\t//## File \"ln_gelu.cu\", line 36\n        /*0690*/                   FSETP.GEU.AND P0, PT, |R33|, 1.175494350822287508e-38, PT ;\n        /*06a0*/              @!P0 FMUL R33, R33, 16777216 ;\n        /*06b0*/                   MUFU.RSQ R31, R33 ;\n        /*06c0*/              @!P0 FMUL R31, R31, 4096 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*06d0*/                   FMUL R0, R8, R31 ;\n        /*06e0*/                   FFMA R0, R0, R35, R32 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*06f0*/                   FMUL R32, R0, 0.70710676908493041992 ;\n        /*0700*/                   MOV R25, 0x38eb4c3a ;\n        /*0710*/                   MOV R15, 0x3aae005b ;\n        /*0720*/                   FMUL R5, R32.reuse, R32 ;\n        /*0730*/                   FSETP.GE.AND P3, PT, |R32|.reuse, 1.0029599666595458984, PT ;\n        /*0740*/                   MOV R8, 0x3c09919f ;\n        /*0750*/                   FSEL R34, |R32|, R5, P3 ;\n        /*0760*/                   FSEL R7, R25, 8.4834944573231041431e-05, P3 ;\n        /*0770*/                   FSEL R4, -R15, -0.00082130916416645050049, P3 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0780*/                   FMUL R9, R9, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0790*/                   MOV R5, 0x3d24d99a ;\n        /*07a0*/                   FSEL R10, R8, 0.0052134888246655464172, P3 ;\n        /*07b0*/                   FFMA R7, R34, R7, R4 ;\n        /*07c0*/                   FSEL R33, -R5, -0.026868773624300956726, P3 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*07d0*/                   FFMA R6, R36, R9, R37 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*07e0*/                   MOV R4, 0x3e235519 ;\n        /*07f0*/                   FFMA R7, R34, R7, R10 ;\n        /*0800*/                   FMUL R9, R6, 0.70710676908493041992 ;\n        /*0810*/                   FSEL R36, R4, 0.11284004896879196167, P3 ;\n        /*0820*/                   FFMA R35, R34.reuse, R7, R33 ;\n        /*0830*/                   MOV R7, 0x3f69b4f9 ;\n        /*0840*/                   FMUL R10, R9.reuse, R9 ;\n        /*0850*/                   FSETP.GE.AND P2, PT, |R9|, 1.0029599666595458984, PT ;\n        /*0860*/                   FFMA R35, R34, R35, R36 ;\n        /*0870*/                   FSEL R37, R7, -0.37612664699554443359, P3 ;\n        /*0880*/                   FSEL R33, |R9|, R10, P2 ;\n        /*0890*/                   MOV R10, 0x3f210a14 ;\n        /*08a0*/                   FFMA R35, R34, R35, R37 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*08b0*/                   FMUL R37, R12, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*08c0*/                   FSEL R36, R10, 0.12837915122509002686, P3 ;\n        /*08d0*/                   FSEL R38, R25, 8.4834944573231041431e-05, P2 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*08e0*/                   FFMA R29, R30, R37, R29 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*08f0*/                   FSEL R39, -R15, -0.00082130916416645050049, P2 ;\n        /*0900*/                   FFMA R35, R34, R35, R36 ;\n        /*0910*/                   FSEL R30, -|R32|, R32, P3 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0920*/                   FMUL R36, R14, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0930*/                   FFMA R38, R33, R38, R39 ;\n        /*0940*/                   FSEL R39, R8, 0.0052134888246655464172, P2 ;\n        /*0950*/                   FFMA R14, R35, R30, R30 ;\n        /*0960*/                   FSEL R12, -R5, -0.026868773624300956726, P2 ;\n        /*0970*/                   FFMA R38, R33, R38, R39 ;\n        /*0980*/               @P3 MUFU.EX2 R30, R14 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0990*/                   FFMA R27, R27, R36, R28 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*09a0*/                   FFMA R38, R33, R38, R12 ;\n        /*09b0*/                   FMUL R12, R29, 0.70710676908493041992 ;\n        /*09c0*/                   FSEL R34, R4, 0.11284004896879196167, P2 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*09d0*/                   FMUL R39, R11, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*09e0*/                   FMUL R11, R27, 0.70710676908493041992 ;\n        /*09f0*/                   FSETP.GE.AND P1, PT, |R12|.reuse, 1.0029599666595458984, PT ;\n        /*0a00*/                   FMUL R37, R12, R12 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0a10*/                   FMUL R28, R16, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0a20*/                   FSETP.GE.AND P0, PT, |R11|, 1.0029599666595458984, PT ;\n        /*0a30*/                   FFMA R38, R33, R38, R34 ;\n        /*0a40*/                   FMUL R16, R11, R11 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0a50*/                   FMUL R34, R17, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0a60*/                   FSEL R17, |R12|, R37, P1 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0a70*/                   FFMA R23, R23, R39, R26 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0a80*/                   FSEL R36, R25, 8.4834944573231041431e-05, P1 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0a90*/                   FMUL R18, R18, R31 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0aa0*/                   FSEL R37, -R15, -0.00082130916416645050049, P1 ;\n        /*0ab0*/               @P3 FADD R31, -R30, 1 ;\n        /*0ac0*/                   FSEL R35, R7, -0.37612664699554443359, P2 ;\n        /*0ad0*/                   FSEL R30, |R11|, R16, P0 ;\n        /*0ae0*/                   FMUL R16, R23, 0.70710676908493041992 ;\n        /*0af0*/                   FSEL R26, R10, 0.12837915122509002686, P2 ;\n        /*0b00*/                   FFMA R36, R17, R36, R37 ;\n        /*0b10*/                   FSEL R37, R25, 8.4834944573231041431e-05, P0 ;\n        /*0b20*/                   FFMA R38, R33, R38, R35 ;\n        /*0b30*/                   FSEL R39, -R15, -0.00082130916416645050049, P0 ;\n        /*0b40*/               @P3 LOP3.LUT R14, R31, 0x80000000, R32, 0xb8, !PT ;\n        /*0b50*/                   FMUL R31, R16, R16 ;\n        /*0b60*/                   FSEL R35, R8, 0.0052134888246655464172, P1 ;\n        /*0b70*/                   FSETP.GE.AND P3, PT, |R16|.reuse, 1.0029599666595458984, PT ;\n        /*0b80*/                   FFMA R26, R33, R38, R26 ;\n        /*0b90*/                   FSEL R33, -|R9|, R9, P2 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0ba0*/                   FFMA R21, R21, R34, R22 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0bb0*/                   FSEL R31, |R16|, R31, P3 ;\n        /*0bc0*/                   FFMA R37, R30, R37, R39 ;\n        /*0bd0*/                   FSEL R38, R25, 8.4834944573231041431e-05, P3 ;\n        /*0be0*/                   FFMA R36, R17, R36, R35 ;\n        /*0bf0*/                   FSEL R39, -R15, -0.00082130916416645050049, P3 ;\n        /*0c00*/                   FMUL R22, R21, 0.70710676908493041992 ;\n        /*0c10*/                   FSEL R32, -R5, -0.026868773624300956726, P1 ;\n        /*0c20*/                   FSEL R35, R8, 0.0052134888246655464172, P0 ;\n        /*0c30*/                   FFMA R26, R26, R33, R33 ;\n        /*0c40*/                   FSEL R33, R4, 0.11284004896879196167, P1 ;\n        /*0c50*/                   FFMA R38, R31, R38, R39 ;\n        /*0c60*/                   FSETP.GE.AND P4, PT, |R22|.reuse, 1.0029599666595458984, PT ;\n        /*0c70*/                   FFMA R32, R17, R36, R32 ;\n        /*0c80*/                   FMUL R39, R22, R22 ;\n        /*0c90*/                   FSEL R36, -R5, -0.026868773624300956726, P0 ;\n        /*0ca0*/                   FFMA R35, R30, R37, R35 ;\n        /*0cb0*/                   FSEL R37, R8, 0.0052134888246655464172, P3 ;\n        /*0cc0*/                   FFMA R34, R17, R32, R33 ;\n        /*0cd0*/                   FSEL R32, |R22|, R39, P4 ;\n        /*0ce0*/                   FFMA R35, R30, R35, R36 ;\n        /*0cf0*/                   FSEL R39, R25, 8.4834944573231041431e-05, P4 ;\n        /*0d00*/                   FFMA R38, R31, R38, R37 ;\n        /*0d10*/                   FSEL R40, -R15, -0.00082130916416645050049, P4 ;\n        /*0d20*/                   FSEL R33, R7, -0.37612664699554443359, P1 ;\n        /*0d30*/                   FSEL R36, R4, 0.11284004896879196167, P0 ;\n        /*0d40*/                   FSEL R37, -R5, -0.026868773624300956726, P3 ;\n        /*0d50*/                   FFMA R39, R32, R39, R40 ;\n        /*0d60*/                   FSEL R41, R8, 0.0052134888246655464172, P4 ;\n        /*0d70*/                   FFMA R34, R17, R34, R33 ;\n        /*0d80*/                   FSEL R33, R7, -0.37612664699554443359, P0 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0d90*/                   FFMA R19, R24, R28, R19 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0da0*/                   FFMA R35, R30, R35, R36 ;\n        /*0db0*/                   FFMA R38, R31, R38, R37 ;\n        /*0dc0*/                   FSEL R37, -R5, -0.026868773624300956726, P4 ;\n        /*0dd0*/                   FFMA R39, R32, R39, R41 ;\n        /*0de0*/                   FSEL R28, R10, 0.12837915122509002686, P1 ;\n        /*0df0*/                   FMUL R24, R19, 0.70710676908493041992 ;\n        /*0e00*/                   FSEL R36, R4, 0.11284004896879196167, P3 ;\n        /*0e10*/                   FFMA R33, R30, R35, R33 ;\n        /*0e20*/                   FSEL R35, R10, 0.12837915122509002686, P0 ;\n        /*0e30*/                   FFMA R39, R32, R39, R37 ;\n        /*0e40*/                   FSETP.GE.AND P5, PT, |R24|.reuse, 1.0029599666595458984, PT ;\n        /*0e50*/                   FMUL R41, R24, R24 ;\n        /*0e60*/                   FSEL R37, R7, -0.37612664699554443359, P3 ;\n        /*0e70*/                   FFMA R17, R17, R34, R28 ;\n        /*0e80*/                   FSEL R34, -|R12|, R12, P1 ;\n        /*0e90*/                   FFMA R36, R31, R38, R36 ;\n        /*0ea0*/                   FSEL R38, R4, 0.11284004896879196167, P4 ;\n\t//## File \"ln_gelu.cu\", line 39\n        /*0eb0*/                   FFMA R13, R13, R18, R20 ;\n\t//## File \"ln_gelu.cu\", line 40\n        /*0ec0*/                   FSEL R28, |R24|, R41, P5 ;\n        /*0ed0*/                   FFMA R33, R30, R33, R35 ;\n        /*0ee0*/                   FSEL R30, R10, 0.12837915122509002686, P3 ;\n        /*0ef0*/                   FFMA R36, R31, R36, R37 ;\n        /*0f00*/                   FSEL R41, R25, 8.4834944573231041431e-05, P5 ;\n        /*0f10*/                   FFMA R17, R17, R34, R34 ;\n        /*0f20*/                   FSEL R40, -R15, -0.00082130916416645050049, P5 ;\n        /*0f30*/                   FMUL R20, R13, 0.70710676908493041992 ;\n        /*0f40*/                   FSEL R18, -|R11|, R11, P0 ;\n        /*0f50*/                   FFMA R39, R32, R39, R38 ;\n        /*0f60*/                   FSEL R34, R7, -0.37612664699554443359, P4 ;\n        /*0f70*/                   FFMA R36, R31, R36, R30 ;\n        /*0f80*/                   FSEL R35, R8, 0.0052134888246655464172, P5 ;\n        /*0f90*/                   FFMA R41, R28, R41, R40 ;\n        /*0fa0*/                   FSETP.GE.AND P6, PT, |R20|, 1.0029599666595458984, PT ;\n        /*0fb0*/                   FFMA R18, R33, R18, R18 ;\n        /*0fc0*/                   FSEL R33, -|R16|, R16, P3 ;\n        /*0fd0*/                   FMUL R31, R20, R20 ;\n        /*0fe0*/                   FSEL R37, -R5, -0.026868773624300956726, P5 ;\n        /*0ff0*/                   FFMA R39, R32, R39, R34 ;\n        /*1000*/                   FSEL R34, R10, 0.12837915122509002686, P4 ;\n        /*1010*/                   FFMA R35, R28, R41, R35 ;\n        /*1020*/                   FSEL R38, R25, 8.4834944573231041431e-05, P6 ;\n        /*1030*/                   FSEL R40, -R15, -0.00082130916416645050049, P6 ;\n        /*1040*/                   FFMA R15, R36, R33, R33 ;\n        /*1050*/                   FSEL R31, |R20|, R31, P6 ;\n        /*1060*/                   FFMA R34, R32, R39, R34 ;\n        /*1070*/                   FSEL R33, -|R22|, R22, P4 ;\n        /*1080*/                   FFMA R35, R28, R35, R37 ;\n        /*1090*/                   FSEL R37, R8, 0.0052134888246655464172, P6 ;\n        /*10a0*/                   FFMA R38, R31, R38, R40 ;\n        /*10b0*/                   FSEL R36, R4, 0.11284004896879196167, P5 ;\n        /*10c0*/                   FFMA R8, R34, R33, R33 ;\n        /*10d0*/                   FSEL R33, -R5, -0.026868773624300956726, P6 ;\n        /*10e0*/                   FFMA R38, R31, R38, R37 ;\n        /*10f0*/                   FSEL R5, R7, -0.37612664699554443359, P5 ;\n        /*1100*/                   FFMA R35, R28, R35, R36 ;\n        /*1110*/                   FSEL R34, R4, 0.11284004896879196167, P6 ;\n        /*1120*/                   FFMA R38, R31, R38, R33 ;\n        /*1130*/                   FSEL R33, R10, 0.12837915122509002686, P5 ;\n        /*1140*/                   FFMA R5, R28, R35, R5 ;\n        /*1150*/                   FSEL R35, R7, -0.37612664699554443359, P6 ;\n        /*1160*/                   FFMA R38, R31.reuse, R38, R34 ;\n        /*1170*/                   FSEL R34, -|R24|, R24, P5 ;\n        /*1180*/                   FFMA R5, R28, R5, R33 ;\n        /*1190*/                   FSEL R28, R10, 0.12837915122509002686, P6 ;\n        /*11a0*/                   FFMA R38, R31, R38, R35 ;\n        /*11b0*/                   FFMA R10, R5, R34, R34 ;\n        /*11c0*/                   FSEL R5, -|R20|, R20, P6 ;\n        /*11d0*/                   FFMA R38, R31, R38, R28 ;\n        /*11e0*/               @P2 MUFU.EX2 R30, R26 ;\n        /*11f0*/                   FFMA R38, R38, R5, R5 ;\n        /*1200*/               @P1 MUFU.EX2 R25, R17 ;\n        /*1210*/               @P0 MUFU.EX2 R32, R18 ;\n        /*1220*/               @P3 MUFU.EX2 R4, R15 ;\n        /*1230*/               @P4 MUFU.EX2 R7, R8 ;\n        /*1240*/               @P5 MUFU.EX2 R28, R10 ;\n        /*1250*/               @P6 MUFU.EX2 R31, R38 ;\n        /*1260*/               @P2 FADD R30, -R30, 1 ;\n        /*1270*/               @P1 FADD R25, -R25, 1 ;\n        /*1280*/               @P0 FADD R32, -R32, 1 ;\n        /*1290*/               @P2 LOP3.LUT R26, R30, 0x80000000, R9, 0xb8, !PT ;\n        /*12a0*/               @P3 FADD R5, -R4, 1 ;\n        /*12b0*/               @P4 FADD R7, -R7, 1 ;\n        /*12c0*/               @P5 FADD R9, -R28, 1 ;\n        /*12d0*/               @P6 FADD R31, -R31, 1 ;\n        /*12e0*/               @P1 LOP3.LUT R17, R25, 0x80000000, R12, 0xb8, !PT ;\n        /*12f0*/               @P0 LOP3.LUT R18, R32, 0x80000000, R11, 0xb8, !PT ;\n        /*1300*/               @P3 LOP3.LUT R15, R5, 0x80000000, R16, 0xb8, !PT ;\n        /*1310*/               @P4 LOP3.LUT R8, R7, 0x80000000, R22, 0xb8, !PT ;\n        /*1320*/               @P5 LOP3.LUT R10, R9, 0x80000000, R24, 0xb8, !PT ;\n        /*1330*/               @P6 LOP3.LUT R38, R31, 0x80000000, R20, 0xb8, !PT ;\n        /*1340*/                   FMUL R5, R0, 0.5 ;\n        /*1350*/                   FADD R4, R14, 1 ;\n        /*1360*/                   FMUL R7, R6, 0.5 ;\n        /*1370*/                   FADD R26, R26, 1 ;\n        /*1380*/                   FMUL R29, R29, 0.5 ;\n        /*1390*/                   FMUL R27, R27, 0.5 ;\n        /*13a0*/                   FADD R6, R17, 1 ;\n        /*13b0*/                   FADD R18, R18, 1 ;\n        /*13c0*/                   FMUL R0, R23, 0.5 ;\n        /*13d0*/                   FMUL R21, R21, 0.5 ;\n        /*13e0*/                   FMUL R19, R19, 0.5 ;\n        /*13f0*/                   FMUL R13, R13, 0.5 ;\n        /*1400*/                   FADD R15, R15, 1 ;\n        /*1410*/                   FADD R8, R8, 1 ;\n        /*1420*/                   FADD R10, R10, 1 ;\n        /*1430*/                   FADD R38, R38, 1 ;\n        /*1440*/                   FMUL R4, R4, R5 ;\n        /*1450*/                   FMUL R5, R26, R7 ;\n        /*1460*/                   FMUL R6, R6, R29 ;\n        /*1470*/                   FMUL R7, R18, R27 ;\n        /*1480*/                   FMUL R20, R15, R0 ;\n        /*1490*/                   FMUL R21, R8, R21 ;\n        /*14a0*/                   FMUL R22, R10, R19 ;\n        /*14b0*/                   FMUL R23, R38, R13 ;\n\t//## File \"ln_gelu.cu\", line 43\n        /*14c0*/                   ULDC.64 UR4, c[0x0][0x178] ;\n        /*14d0*/                   STG.E.128.SYS [R2.64+UR4], R4 ;\n\t//## File \"ln_gelu.cu\", line 44\n        /*14e0*/                   STG.E.128.SYS [R2.64+UR4+0x10], R20 ;\n\t//## File \"ln_gelu.cu\", line 45\n        /*14f0*/                   EXIT ;\n.L_x_0:\n        /*1500*/                   BRA `(.L_x_0);\n        /*1510*/                   NOP;\n        /*1520*/                   NOP;\n        /*1530*/                   NOP;\n        /*1540*/                   NOP;\n        /*1550*/                   NOP;\n        /*1560*/                   NOP;\n        /*1570*/                   NOP;\n.L_x_1:\n",
+        "count": 344,
+        "attributed": 344,
+        "lines": {
+         "17": 24,
+         "19": 27,
+         "21": 29,
+         "23": 27,
+         "24": 27,
+         "26": 28,
+         "27": 28,
+         "28": 28,
+         "29": 28,
+         "30": 28,
+         "31": 28,
+         "33": 29,
+         "34": 29,
+         "36": 39,
+         "37": 39,
+         "39": 32,
+         "40": 32,
+         "41": 32,
+         "42": 32,
+         "43": 32,
+         "44": 32,
+         "45": 32,
+         "46": 32,
+         "50": 33,
+         "53": 33,
+         "57": 33,
+         "60": 33,
+         "63": 33,
+         "67": 33,
+         "70": 33,
+         "73": 33,
+         "76": 36,
+         "79": 33,
+         "82": 36,
+         "86": 33,
+         "89": 33,
+         "93": 33,
+         "96": 33,
+         "99": 33,
+         "102": 33,
+         "105": 33,
+         "109": 33,
+         "112": 33,
+         "116": 33,
+         "119": 33,
+         "123": 33,
+         "126": 33,
+         "128": 35,
+         "129": 35,
+         "130": 35,
+         "131": 35,
+         "132": 35,
+         "133": 35,
+         "134": 35,
+         "135": 35,
+         "136": 35,
+         "137": 35,
+         "138": 35,
+         "139": 35,
+         "140": 35,
+         "142": 39,
+         "144": 35,
+         "145": 35,
+         "146": 35,
+         "150": 36,
+         "153": 36,
+         "155": 39,
+         "159": 36,
+         "161": 39,
+         "162": 39,
+         "163": 39,
+         "164": 39,
+         "165": 39,
+         "168": 36,
+         "170": 39,
+         "171": 39,
+         "175": 36,
+         "177": 39,
+         "178": 39,
+         "179": 39,
+         "180": 39,
+         "181": 39,
+         "184": 36,
+         "186": 39,
+         "187": 39,
+         "191": 36,
+         "193": 39,
+         "196": 36,
+         "198": 39,
+         "202": 36,
+         "205": 36,
+         "208": 33,
+         "211": 36,
+         "214": 36,
+         "217": 36,
+         "220": 36,
+         "224": 36,
+         "227": 36,
+         "231": 36,
+         "234": 36,
+         "238": 36,
+         "240": 36,
+         "243": 36,
+         "245": 36,
+         "248": 36,
+         "250": 36,
+         "251": 36,
+         "252": 36,
+         "253": 36,
+         "255": 39,
+         "256": 39,
+         "258": 40,
+         "259": 40,
+         "260": 40,
+         "261": 40,
+         "262": 40,
+         "263": 40,
+         "264": 40,
+         "265": 40,
+         "266": 40,
+         "268": 39,
+         "270": 40,
+         "271": 40,
+         "272": 40,
+         "273": 40,
+         "275": 39,
+         "277": 40,
+         "278": 40,
+         "279": 40,
+         "280": 40,
+         "281": 40,
+         "282": 40,
+         "283": 40,
+         "284": 40,
+         "285": 40,
+         "286": 40,
+         "287": 40,
+         "288": 40,
+         "289": 40,
+         "291": 39,
+         "293": 40,
+         "294": 40,
+         "296": 39,
+         "298": 40,
+         "299": 40,
+         "300": 40,
+         "302": 39,
+         "304": 40,
+         "305": 40,
+         "306": 40,
+         "307": 40,
+         "308": 40,
+         "309": 40,
+         "311": 39,
+         "313": 40,
+         "314": 40,
+         "315": 40,
+         "317": 39,
+         "319": 40,
+         "320": 40,
+         "321": 40,
+         "323": 39,
+         "325": 40,
+         "326": 40,
+         "327": 40,
+         "329": 39,
+         "331": 40,
+         "333": 39,
+         "335": 40,
+         "337": 39,
+         "339": 40,
+         "340": 40,
+         "341": 40,
+         "342": 40,
+         "343": 40,
+         "344": 40,
+         "345": 40,
+         "346": 40,
+         "347": 40,
+         "348": 40,
+         "349": 40,
+         "350": 40,
+         "351": 40,
+         "352": 40,
+         "353": 40,
+         "354": 40,
+         "356": 39,
+         "358": 40,
+         "359": 40,
+         "360": 40,
+         "361": 40,
+         "362": 40,
+         "363": 40,
+         "364": 40,
+         "365": 40,
+         "366": 40,
+         "367": 40,
+         "368": 40,
+         "369": 40,
+         "370": 40,
+         "371": 40,
+         "372": 40,
+         "373": 40,
+         "374": 40,
+         "375": 40,
+         "376": 40,
+         "377": 40,
+         "378": 40,
+         "379": 40,
+         "380": 40,
+         "381": 40,
+         "382": 40,
+         "383": 40,
+         "384": 40,
+         "385": 40,
+         "386": 40,
+         "387": 40,
+         "389": 39,
+         "391": 40,
+         "392": 40,
+         "393": 40,
+         "394": 40,
+         "395": 40,
+         "396": 40,
+         "397": 40,
+         "398": 40,
+         "399": 40,
+         "400": 40,
+         "401": 40,
+         "402": 40,
+         "403": 40,
+         "404": 40,
+         "405": 40,
+         "406": 40,
+         "407": 40,
+         "409": 39,
+         "411": 40,
+         "412": 40,
+         "413": 40,
+         "414": 40,
+         "415": 40,
+         "416": 40,
+         "417": 40,
+         "418": 40,
+         "419": 40,
+         "420": 40,
+         "421": 40,
+         "422": 40,
+         "423": 40,
+         "424": 40,
+         "425": 40,
+         "426": 40,
+         "427": 40,
+         "428": 40,
+         "429": 40,
+         "430": 40,
+         "431": 40,
+         "432": 40,
+         "433": 40,
+         "434": 40,
+         "435": 40,
+         "436": 40,
+         "437": 40,
+         "438": 40,
+         "439": 40,
+         "440": 40,
+         "441": 40,
+         "442": 40,
+         "443": 40,
+         "444": 40,
+         "445": 40,
+         "446": 40,
+         "447": 40,
+         "448": 40,
+         "449": 40,
+         "450": 40,
+         "451": 40,
+         "452": 40,
+         "453": 40,
+         "454": 40,
+         "455": 40,
+         "456": 40,
+         "457": 40,
+         "458": 40,
+         "459": 40,
+         "460": 40,
+         "461": 40,
+         "462": 40,
+         "463": 40,
+         "464": 40,
+         "465": 40,
+         "466": 40,
+         "467": 40,
+         "468": 40,
+         "469": 40,
+         "470": 40,
+         "471": 40,
+         "472": 40,
+         "473": 40,
+         "474": 40,
+         "475": 40,
+         "476": 40,
+         "477": 40,
+         "478": 40,
+         "479": 40,
+         "480": 40,
+         "481": 40,
+         "482": 40,
+         "483": 40,
+         "484": 40,
+         "485": 40,
+         "486": 40,
+         "487": 40,
+         "488": 40,
+         "489": 40,
+         "490": 40,
+         "491": 40,
+         "492": 40,
+         "493": 40,
+         "494": 40,
+         "495": 40,
+         "496": 40,
+         "497": 40,
+         "498": 40,
+         "499": 40,
+         "500": 40,
+         "501": 40,
+         "502": 40,
+         "503": 40,
+         "504": 40,
+         "505": 40,
+         "506": 40,
+         "508": 43,
+         "509": 43,
+         "511": 44,
+         "513": 45,
+         "515": 45,
+         "516": 45,
+         "517": 45,
+         "518": 45,
+         "519": 45,
+         "520": 45,
+         "521": 45,
+         "522": 45
+        },
+        "by_line": {
+         "24": 1,
+         "27": 3,
+         "28": 6,
+         "29": 3,
+         "32": 8,
+         "33": 23,
+         "35": 16,
+         "36": 29,
+         "39": 36,
+         "40": 207,
+         "43": 2,
+         "44": 1,
+         "45": 9
+        }
+       }
+      },
+      "registers_per_thread": 44,
+      "status": "ok",
+      "kernel": "k:op1"
+     }
+    ]
+   },
+   "inductor_provenance": {
+    "preToPost": {
+     "h": [
+      "permute",
+      "addmm"
+     ],
+     "h_1": [
+      "ln_gelu"
+     ],
+     "linear_1": [
+      "permute_1",
+      "addmm_1"
+     ]
+    },
+    "postToPre": {
+     "permute": [
+      "h"
+     ],
+     "addmm": [
+      "h"
+     ],
+     "ln_gelu": [
+      "h_1"
+     ],
+     "permute_1": [
+      "linear_1"
+     ],
+     "addmm_1": [
+      "linear_1"
+     ]
+    },
+    "cppCodeToPost": {
+     "extern_kernels.addmm:1": [
+      "addmm"
+     ],
+     "torch.ops.mylib.ln_gelu.default:2": [
+      "ln_gelu"
+     ],
+     "extern_kernels.addmm:3": [
+      "addmm_1"
+     ]
+    },
+    "postToCppCode": {
+     "addmm": [
+      "extern_kernels.addmm:1"
+     ],
+     "ln_gelu": [
+      "torch.ops.mylib.ln_gelu.default:2"
+     ],
+     "addmm_1": [
+      "extern_kernels.addmm:3"
+     ]
+    },
+    "version": 2.0
+   },
+   "provenance_check": {
+    "status": "agree",
+    "fx_to_aten": {
+     "compared": 3,
+     "differences": []
+    },
+    "kernel_to_aten": {
+     "compared": 3,
+     "differences": [],
+     "kernels_without_handle": []
+    }
+   }
+  }
+ ]
+}
