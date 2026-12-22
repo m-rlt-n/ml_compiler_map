@@ -1,0 +1,121 @@
+"""GPU capture pieces that run without a GPU: launch matching, and the inside
+of a real Triton compile for sm_75 (Triton compiles for a named GPU offline)."""
+
+import importlib.util
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ml_compiler_map.gpu import attach_launches, triton_machine
+from ml_compiler_map.scrub import Scrubber
+
+
+def _kernel(name: str, kind: str, line: int) -> dict[str, Any]:
+    return {"id": f"k:{name}", "name": name, "kind": kind, "call_lines": [line]}
+
+
+def test_launches_between_triton_kernels_go_to_the_library_call_between() -> None:
+    a, t, b = _kernel("op0", "extern", 10), _kernel("triton_per_fused_0", "triton", 20), _kernel("op6", "extern", 30)
+    attach_launches([a, t, b], ["sm75_xmma_gemm_a", "triton_per_fused_0", "sm75_xmma_gemm_b"])
+    assert a["launched"] == ["sm75_xmma_gemm_a"]
+    assert t["launched"] == ["triton_per_fused_0"]
+    assert b["launched"] == ["sm75_xmma_gemm_b"]
+
+
+def test_two_library_calls_in_a_row_share_their_launches() -> None:
+    a, b = _kernel("op0", "extern", 10), _kernel("op1", "extern", 20)
+    attach_launches([a, b], ["gemm_1", "gemm_2"])
+    assert "launched" not in a and a["launched_among"] == ["gemm_1", "gemm_2"] == b["launched_among"]
+
+
+KERNEL_SOURCE = """
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def triton_per_fused_ln_gelu_0(in_ptr0, out_ptr0, XBLOCK: tl.constexpr):
+    r0 = tl.arange(0, 2048)[None, :]
+    x0 = tl.program_id(0) * XBLOCK + tl.arange(0, XBLOCK)[:, None]
+    tmp0 = tl.load(in_ptr0 + (r0 + 2048 * x0))
+    tmp1 = tl.sum(tmp0, 1)[:, None] / 2048.0
+    tmp2 = tmp0 - tmp1
+    tmp3 = tl.extra.cuda.libdevice.erf(tmp2)
+    tl.store(out_ptr0 + (r0 + 2048 * x0), tmp3)
+"""
+
+
+@pytest.fixture(scope="module")
+def offline_compile(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], Path]:
+    """Compile a kernel the way Inductor's autotuner would, for a T4, and
+    record it through Triton's own compilation listener."""
+    triton = pytest.importorskip("triton")
+    from triton import knobs
+    from triton.backends.compiler import GPUTarget
+    from triton.compiler import ASTSource
+
+    path = tmp_path_factory.mktemp("kernel") / "c_abc.py"
+    path.write_text(KERNEL_SOURCE)
+    spec = importlib.util.spec_from_file_location("c_abc", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    records: list[dict[str, Any]] = []
+
+    def listener(*, src: Any, metadata: dict[str, Any], metadata_group: dict[str, str], **kw: Any) -> None:
+        records.append(
+            {
+                "name": metadata["name"],
+                "hash": metadata["hash"],
+                "files": {Path(f).suffix.lstrip("."): p for f, p in metadata_group.items()},
+                "metadata": {k: metadata.get(k) for k in ("num_warps", "num_stages", "shared")},
+            }
+        )
+
+    previous, previous_cache = knobs.compilation.listener, knobs.cache.dir
+    knobs.compilation.listener = listener
+    # a fresh cache: a cached compile's locations name the file it was first compiled from
+    knobs.cache.dir = str(tmp_path_factory.mktemp("triton_cache"))
+    try:
+        src = ASTSource(
+            fn=module.triton_per_fused_ln_gelu_0,
+            signature={"in_ptr0": "*fp32", "out_ptr0": "*fp32", "XBLOCK": "constexpr"},
+            constexprs={"XBLOCK": 1},
+        )
+        triton.compile(src, target=GPUTarget("cuda", 75, 32), options={"num_warps": 8})
+    finally:
+        knobs.compilation.listener = previous
+        knobs.cache.dir = previous_cache
+    (record,) = records
+    return record, path
+
+
+def test_triton_machine_reads_every_stage(offline_compile: tuple[dict[str, Any], Path]) -> None:
+    record, path = offline_compile
+    kernel = {"name": "triton_per_fused_ln_gelu_0", "source": KERNEL_SOURCE}
+    res = triton_machine(kernel, None, [record], Scrubber.for_root(path.parent))
+    assert res["status"] == "ok", res
+    assert res["compile"]["chosen"] == "the only compile Triton recorded for this kernel"
+    assert set(res["stages"]) == {"ttir", "ttgir", "llir", "ptx", "sass"}
+    lines = KERNEL_SOURCE.splitlines()
+    erf_line = 1 + next(i for i, t in enumerate(lines) if "erf" in t)
+    sum_line = 1 + next(i for i, t in enumerate(lines) if "tl.sum" in t)
+    for name, stage in res["stages"].items():
+        assert stage["status"] == "ok", name
+        assert stage["by_line"].get(str(sum_line), 0) > 0, name
+        assert all(1 <= v <= len(lines) for v in stage["lines"].values()), name
+    sass = res["stages"]["sass"]
+    assert sass["by_line"][str(erf_line)] > 50  # libdevice's erf is a long polynomial
+    assert res["registers_per_thread"] > 0
+    assert any(layout["kind"] == "blocked" for layout in res["layouts"])
+    assert str(path) not in repr(res)  # the kernel's path is scrubbed
+
+
+def test_two_compiles_without_an_autotuner_are_not_guessed(offline_compile: tuple[dict[str, Any], Path]) -> None:
+    record, path = offline_compile
+    other = {**record, "hash": "another"}
+    res = triton_machine(
+        {"name": record["name"], "source": KERNEL_SOURCE}, None, [record, other], Scrubber.for_root(path)
+    )
+    assert res["status"].startswith("2 compiles recorded")

@@ -23,7 +23,7 @@ anything is drawn. See `docs/style-guide.md` for how the code is written and
 ## Set up (Mac)
 
 ```bash
-cd ~/Claude/gpu
+cd ~/.../ml_compiler_map
 uv sync                       # creates .venv with torch, attrs, typer, numpy and the dev tools
 xcode-select --install        # C++ compiler, if you don't have it already
 brew install llvm             # llvm-symbolizer: machine code attributed to kernel lines
