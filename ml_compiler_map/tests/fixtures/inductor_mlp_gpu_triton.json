@@ -1,0 +1,312 @@
+{
+ "ops": [
+  {
+   "id": "ind:op0",
+   "name": "op0",
+   "group": "grp:op0",
+   "type": "ExternKernelSchedulerNode",
+   "ir": "ExternKernelOut",
+   "origins": [
+    "aten:addmm",
+    "aten:permute"
+   ],
+   "origin_node": "aten:addmm",
+   "is_reduction": false,
+   "is_extern": true,
+   "outputs": [
+    "buf:buf0"
+   ],
+   "extern_kernel": "extern_kernels.addmm",
+   "computes": [
+    "aten:addmm"
+   ]
+  },
+  {
+   "id": "ind:op1",
+   "name": "op1",
+   "group": "grp:op1_op2_op4_op5",
+   "type": "SchedulerNode",
+   "ir": "ComputedBuffer",
+   "origins": [
+    "aten:var_mean"
+   ],
+   "origin_node": "aten:getitem_1",
+   "is_reduction": true,
+   "is_extern": false,
+   "outputs": [
+    "buf:buf1"
+   ],
+   "iteration": [
+    64,
+    2048
+   ],
+   "computes": [
+    "aten:var_mean"
+   ]
+  },
+  {
+   "id": "ind:op2",
+   "name": "op2",
+   "group": "grp:op1_op2_op4_op5",
+   "type": "SchedulerNode",
+   "ir": "ComputedBuffer",
+   "origins": [
+    "aten:var_mean"
+   ],
+   "origin_node": null,
+   "is_reduction": true,
+   "is_extern": false,
+   "outputs": [
+    "buf:buf2"
+   ],
+   "iteration": [
+    64,
+    2048
+   ],
+   "computes": [
+    "aten:var_mean"
+   ]
+  },
+  {
+   "id": "ind:op4",
+   "name": "op4",
+   "group": "grp:op1_op2_op4_op5",
+   "type": "SchedulerNode",
+   "ir": "ComputedBuffer",
+   "origins": [
+    "aten:add",
+    "aten:add_1",
+    "aten:mul",
+    "aten:mul_1",
+    "aten:rsqrt",
+    "aten:sub",
+    "aten:var_mean"
+   ],
+   "origin_node": "aten:add_1",
+   "is_reduction": false,
+   "is_extern": false,
+   "outputs": [
+    "buf:buf4"
+   ],
+   "iteration": [
+    131072,
+    1
+   ],
+   "computes": [
+    "aten:add",
+    "aten:add_1",
+    "aten:mul",
+    "aten:mul_1",
+    "aten:rsqrt",
+    "aten:sub",
+    "aten:var_mean"
+   ]
+  },
+  {
+   "id": "ind:op5",
+   "name": "op5",
+   "group": "grp:op1_op2_op4_op5",
+   "type": "SchedulerNode",
+   "ir": "ComputedBuffer",
+   "origins": [
+    "aten:add_2",
+    "aten:erf",
+    "aten:mul_2",
+    "aten:mul_3",
+    "aten:mul_4"
+   ],
+   "origin_node": "aten:mul_4",
+   "is_reduction": false,
+   "is_extern": false,
+   "outputs": [
+    "buf:buf5"
+   ],
+   "iteration": [
+    131072,
+    1
+   ],
+   "computes": [
+    "aten:add_2",
+    "aten:erf",
+    "aten:mul_2",
+    "aten:mul_3",
+    "aten:mul_4"
+   ]
+  },
+  {
+   "id": "ind:op6",
+   "name": "op6",
+   "group": "grp:op6",
+   "type": "ExternKernelSchedulerNode",
+   "ir": "ExternKernelOut",
+   "origins": [
+    "aten:add_2",
+    "aten:addmm_1",
+    "aten:erf",
+    "aten:mul_2",
+    "aten:mul_3",
+    "aten:mul_4",
+    "aten:permute_1"
+   ],
+   "origin_node": "aten:addmm_1",
+   "is_reduction": false,
+   "is_extern": true,
+   "outputs": [
+    "buf:buf6"
+   ],
+   "extern_kernel": "extern_kernels.addmm",
+   "computes": [
+    "aten:addmm_1"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": "grp:op0",
+   "name": "op0",
+   "type": "ExternKernelSchedulerNode",
+   "members": [
+    "ind:op0"
+   ],
+   "text_lines": [
+    1,
+    19
+   ]
+  },
+  {
+   "id": "grp:op1_op2_op4_op5",
+   "name": "op1_op2_op4_op5",
+   "type": "FusedSchedulerNode",
+   "members": [
+    "ind:op1",
+    "ind:op2",
+    "ind:op4",
+    "ind:op5"
+   ],
+   "text_lines": [
+    22,
+    199
+   ]
+  },
+  {
+   "id": "grp:op6",
+   "name": "op6",
+   "type": "ExternKernelSchedulerNode",
+   "members": [
+    "ind:op6"
+   ],
+   "text_lines": [
+    202,
+    213
+   ]
+  }
+ ],
+ "buffers": [
+  {
+   "id": "buf:buf0",
+   "name": "buf0",
+   "producer": "ind:op0",
+   "shape": [
+    64,
+    2048
+   ],
+   "stride": [
+    2048,
+    1
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": false,
+   "storage": "allocated",
+   "alloc_line": 140
+  },
+  {
+   "id": "buf:buf1",
+   "name": "buf1",
+   "producer": "ind:op1",
+   "shape": [
+    64,
+    1
+   ],
+   "stride": [
+    1,
+    64
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": true,
+   "storage": "removed"
+  },
+  {
+   "id": "buf:buf2",
+   "name": "buf2",
+   "producer": "ind:op2",
+   "shape": [
+    64,
+    1
+   ],
+   "stride": [
+    1,
+    64
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": true,
+   "storage": "removed"
+  },
+  {
+   "id": "buf:buf4",
+   "name": "buf4",
+   "producer": "ind:op4",
+   "shape": [
+    64,
+    2048
+   ],
+   "stride": [
+    2048,
+    1
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": false,
+   "storage": "reuses buf0",
+   "alloc_line": 148
+  },
+  {
+   "id": "buf:buf5",
+   "name": "buf5",
+   "producer": "ind:op5",
+   "shape": [
+    64,
+    2048
+   ],
+   "stride": [
+    2048,
+    1
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": false,
+   "storage": "reuses buf4",
+   "alloc_line": 149
+  },
+  {
+   "id": "buf:buf6",
+   "name": "buf6",
+   "producer": "ind:op6",
+   "shape": [
+    64,
+    512
+   ],
+   "stride": [
+    512,
+    1
+   ],
+   "dtype": "float32",
+   "layout": "FixedLayout",
+   "removed": false,
+   "storage": "allocated",
+   "alloc_line": 157
+  }
+ ]
+}

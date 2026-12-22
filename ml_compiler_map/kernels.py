@@ -12,6 +12,7 @@ COMPILE_METHODS = {"cpp_pybinding", "cpp", "triton", "cuda", "rocm", "halide", "
 PROVENANCE_RE = re.compile(
     r"#\s*Topologically Sorted Source Nodes:\s*\[(?P<src>[^\]]*)\],\s*Original ATen:\s*\[(?P<aten>[^\]]*)\]"
 )
+STREAM_RE = re.compile(r"^\s*\w+\s*=\s*get_raw_stream\(")
 HANDLE_RE = re.compile(r"#\s*\[Provenance debug handles\]\s*(?P<handle>\S+:\d+)")
 STRUCTURAL_RE = re.compile(r"^[\s{}();]*$")  # braces belong to whichever node opened the loop
 ENTRY_RE = re.compile(r'extern\s+"C"[^(]*?\b(?P<name>\w+)\s*\(|^def (?P<pyname>\w+)\(', re.M)
@@ -106,7 +107,11 @@ def _kernel_def(stmt: ast.stmt) -> KernelDef | None:
 
 
 def _comment_above(lines: list[str], lineno: int) -> Comment | None:
-    """The contiguous block of comment lines directly above a statement (1-based line numbers)."""
+    """The contiguous block of comment lines directly above a statement (1-based
+    line numbers). On GPU, Inductor fetches the stream between its comments and
+    the launch (raw_stream0 = get_raw_stream(0)); that line is stepped over."""
+    while lineno > 1 and STREAM_RE.match(lines[lineno - 2]):
+        lineno -= 1
     start = lineno
     while start > 1 and lines[start - 2].strip().startswith("#"):
         start -= 1
@@ -158,10 +163,28 @@ def _event(stmt: ast.stmt, defs: dict[str, KernelDef], comment: Comment | None) 
     return None
 
 
+def _jit_def(stmt: ast.stmt, lines: list[str]) -> KernelDef | None:
+    """A Triton kernel written directly into the wrapper (torch 2.16 on GPU):
+    a module-level def decorated with @triton.jit, under Inductor's heuristics
+    decorator. Its source is the text from the first decorator to the end."""
+    if not isinstance(stmt, ast.FunctionDef) or not any(
+        (_dotted(d.func) if isinstance(d, ast.Call) else _dotted(d)) == "triton.jit" for d in stmt.decorator_list
+    ):
+        return None
+    start, end = stmt.decorator_list[0].lineno, stmt.end_lineno or stmt.lineno
+    return KernelDef(
+        name=stmt.name,
+        method="triton.jit",
+        lines=(start, end),
+        source="\n".join(lines[start - 1 : end]) + "\n",
+        source_first_line=start,
+    )
+
+
 def parse_output_code(code: str) -> OutputCode:
     tree = ast.parse(code)
     lines = code.splitlines()
-    defs = {d.name: d for stmt in tree.body if (d := _kernel_def(stmt))}
+    defs = {d.name: d for stmt in tree.body if (d := _kernel_def(stmt) or _jit_def(stmt, lines))}
     events = []
     for fn in ast.walk(tree):
         if not (isinstance(fn, ast.FunctionDef) and fn.name == "call"):

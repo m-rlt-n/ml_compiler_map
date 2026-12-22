@@ -131,6 +131,21 @@ def _shift(entry: dict[str, Any], offset: int) -> None:
         entry["opcodes"] = {str(int(k) - offset): v for k, v in entry["opcodes"].items()}
 
 
+def source_offset(file_text: str, source: str) -> int | None:
+    """Where the kernel source sits in the file Triton compiled from (file line =
+    offset + source line). The whole source if it is there; otherwise from its
+    `def` line down, since the decorators above it carry no locations."""
+    whole = kernel_span(file_text, source)
+    if whole is not None:
+        return whole
+    lines = source.splitlines()
+    at = next((i for i, line in enumerate(lines) if line.startswith("def ")), None)
+    if at is None:
+        return None
+    body = kernel_span(file_text, "\n".join(lines[at:]))
+    return None if body is None else body - at
+
+
 def triton_machine(
     kernel: dict[str, Any], wrapper_module: Any, compiles: list[dict[str, Any]], scrub: Scrubber
 ) -> dict[str, Any]:
@@ -143,7 +158,7 @@ def triton_machine(
     kernel_file = Path(found.group(1)) if found else None
     if kernel_file is None or not kernel_file.exists():
         return {"kind": "triton", "status": "the kernel's source file named in TTIR was not found"}
-    offset = kernel_span(kernel_file.read_text(encoding="utf-8"), kernel["source"])
+    offset = source_offset(kernel_file.read_text(encoding="utf-8"), kernel["source"])
     if offset is None:
         return {"kind": "triton", "status": "the file TTIR names does not contain the kernel source"}
     result = analyze_compile(files, str(kernel_file), scrub)
